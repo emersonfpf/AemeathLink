@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="dark-modern">
+<html lang="pt-BR" data-theme="black-gold">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Meu Hub de Links | LinkTree Pro</title>
-  <meta name="description" content="Centralize seus links, redes sociais e conteúdos em uma página moderna, rápida e responsiva.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220%22%22 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌳</text></svg>">
+  <title>Konekta ✦ YumeHub | Waifu Tech Link Hub</title>
+  <meta name="description" content="Centralize seus links, redes sociais e conteúdos com estética moderna anime waifu tech e alta performance.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220%22%22 100 100%22><text y=%22.9em%22 font-size=%2290%22>✦</text></svg>">
 
-  <!-- Google Fonts: Inter e Plus Jakarta Sans -->
+  <!-- Google Fonts: Plus Jakarta Sans, Orbitron & Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -23,17 +23,20 @@
   <div id="wallpaperLayer" class="wallpaper-layer" aria-hidden="true"></div>
   <div id="wallpaperOverlay" class="wallpaper-overlay" aria-hidden="true"></div>
 
-  <!-- Efeitos de Fundo Dinâmicos Padrão -->
-  <div class="background-decorations" id="defaultBlobs" aria-hidden="true">
-    <div class="blob blob-1"></div>
-    <div class="blob blob-2"></div>
-    <div class="blob blob-3"></div>
+  <!-- Ambient Stars & Cyber Grid Glow -->
+  <div class="ambient-stars" aria-hidden="true">
+    <div class="star star-1"></div>
+    <div class="star star-2"></div>
+    <div class="star star-3"></div>
+    <div class="star star-4"></div>
   </div>
 
   <!-- Barra Superior de Controles Rápidos -->
   <header class="top-nav">
-    <div class="nav-account-info" id="navAccountInfo">
-      <span class="user-pill"><i data-lucide="user"></i> <span id="currentAccountLabel">Minha Conta</span></span>
+    <div class="brand-chip" id="topBrandBadge" title="Konekta ✦ YumeHub">
+      <span class="brand-sparkle">✦</span>
+      <span class="brand-name" id="displayBrandName">Konekta</span>
+      <span class="brand-sub">YumeHub</span>
     </div>
 
     <div class="nav-actions">
@@ -50,23 +53,27 @@
       <!-- Botão Modo Admin / Edição -->
       <button id="openAdminBtn" class="btn-admin-trigger" title="Gerenciar Links e Perfil">
         <i data-lucide="sliders"></i>
-        <span>Painel de Gerenciar</span>
+        <span>Editar Página</span>
       </button>
     </div>
   </header>
 
   <!-- Container Principal Estilo Mobile-First -->
   <div class="page-wrapper">
-    <main class="linktree-card" id="publicView">
+    <main class="linktree-card waifu-card" id="publicView">
       
       <!-- Cabeçalho do Perfil -->
       <section class="profile-header">
         <div class="avatar-wrapper">
-          <div class="avatar-ring">
-            <img id="profileAvatar" src="" alt="Foto de perfil" class="avatar-img" onerror="this.style.display='none'; document.getElementById('avatarFallback').style.display='flex';">
+          <div class="avatar-ring frame-gold" id="avatarFrameRing">
+            <img id="profileAvatar" src="" alt="Avatar do perfil" class="avatar-img" onerror="this.style.display='none'; document.getElementById('avatarFallback').style.display='flex';">
             <div id="avatarFallback" class="avatar-fallback"></div>
           </div>
-          <span class="status-indicator" id="profileStatusIndicator" title="Online" aria-label="Status Online"></span>
+          <!-- Mascote / Badge de Status Anime no Canto -->
+          <div class="mascot-status-badge" id="mascotBadge" title="Status atual">
+            <span class="badge-emoji" id="mascotBadgeEmoji">🌸</span>
+            <span class="badge-label" id="mascotBadgeLabel">Online</span>
+          </div>
         </div>
 
         <div class="profile-meta">
@@ -77,7 +84,7 @@
             </span>
           </div>
           <p id="profileHandle" class="profile-handle">@seulink</p>
-          <p id="profileBio" class="profile-bio">Adicione sua biografia e apresentação aqui.</p>
+          <p id="profileBio" class="profile-bio">Bem-vindo(a) ao meu cantinho oficial de links e conteúdos!</p>
         </div>
 
         <!-- Linha de Redes Sociais Rápidas -->
@@ -94,7 +101,7 @@
         <div id="emptyLinksState" class="empty-state">
           <div class="empty-icon"><i data-lucide="sparkles"></i></div>
           <h3>Página Pronta para Personalizar!</h3>
-          <p>Você está iniciando com sua página limpa. Adicione seus links, foto e redes no <strong>Painel de Gerenciar</strong>.</p>
+          <p>Você iniciou com sua página limpa. Adicione seus links (digite apenas <code>@usuario</code> ou <code>/canal</code>), foto e redes no <strong>Painel de Gerenciar</strong>.</p>
           <button class="btn btn-primary" onclick="openAdminModal('tab-links')" style="margin-top: 14px;">
             <i data-lucide="plus"></i> Adicionar Meu Primeiro Link
           </button>
@@ -105,9 +112,9 @@
       <footer class="tree-footer">
         <button id="copyUrlFooterBtn" class="btn-copy-url">
           <i data-lucide="copy"></i>
-          <span>Copiar link da minha página</span>
+          <span>Copiar link do meu perfil</span>
         </button>
-        <p class="branding">Criado no <strong>LinkTree Pro</strong></p>
+        <p class="branding"><span class="brand-sparkle">✦</span> Criado no <strong>Konekta / YumeHub</strong></p>
       </footer>
     </main>
   </div>
@@ -119,10 +126,10 @@
     <div class="modal-dialog modal-dialog-admin">
       <div class="modal-header">
         <div class="modal-title-wrap">
-          <div class="modal-title-icon"><i data-lucide="settings-2"></i></div>
+          <div class="modal-title-icon"><i data-lucide="sliders-horizontal"></i></div>
           <div>
-            <h2 id="adminTitle">Painel de Gerenciamento</h2>
-            <p class="modal-subtitle">Adicione links, escolha plataformas e customize seu wallpaper</p>
+            <h2 id="adminTitle">Painel de Gerenciamento ✦ Konekta</h2>
+            <p class="modal-subtitle">Configure links com @ ou /, personalize mascote, temas e wallpaper</p>
           </div>
         </div>
         <div class="modal-header-actions">
@@ -143,11 +150,11 @@
         </button>
         <button class="tab-btn" data-tab="tab-profile" role="tab" aria-selected="false">
           <i data-lucide="user"></i>
-          <span>Perfil</span>
+          <span>Perfil & Mascote</span>
         </button>
         <button class="tab-btn" data-tab="tab-socials" role="tab" aria-selected="false">
           <i data-lucide="globe"></i>
-          <span>Redes</span>
+          <span>Redes Sociais</span>
         </button>
         <button class="tab-btn" data-tab="tab-theme" role="tab" aria-selected="false">
           <i data-lucide="sparkles"></i>
@@ -170,7 +177,7 @@
           <div class="tab-actions-bar">
             <div>
               <h3>Seus Links</h3>
-              <p class="tab-desc">Arraste para reordenar ou use as setas. Ative ou desative conforme necessário.</p>
+              <p class="tab-desc">Adicione links usando apenas <code>@usuario</code> ou <code>/canal</code>. Arraste para reordenar.</p>
             </div>
             <button id="addNewLinkBtn" class="btn btn-primary">
               <i data-lucide="plus"></i>
@@ -183,11 +190,11 @@
           </div>
         </div>
 
-        <!-- ABA 2: EDITAR PERFIL -->
+        <!-- ABA 2: EDITAR PERFIL & MASCOTE -->
         <div id="tab-profile" class="tab-panel" role="tabpanel">
           <form id="profileForm" class="form-grid">
             <div class="form-group full-width">
-              <label>Foto de Perfil</label>
+              <label>Foto de Perfil / Avatar</label>
               <div class="avatar-edit-row">
                 <div class="avatar-preview-box">
                   <img id="avatarPreviewImg" src="" alt="Prévia" onerror="this.style.display='none'">
@@ -195,24 +202,53 @@
                 </div>
                 <div class="avatar-inputs">
                   <input type="url" id="inputAvatarUrl" class="input-field" placeholder="Cole a URL da imagem (https://...)">
-                  <div class="upload-or-divider">ou faça upload do seu computador:</div>
+                  <div class="upload-or-divider">ou envie do seu computador:</div>
                   <label class="btn btn-secondary file-upload-btn">
                     <i data-lucide="upload"></i>
-                    <span>Escolher arquivo local</span>
+                    <span>Escolher imagem local</span>
                     <input type="file" id="inputAvatarFile" accept="image/*" style="display: none;">
                   </label>
                 </div>
               </div>
             </div>
 
+            <!-- Moldura do Avatar (Anime Waifu Tech) -->
             <div class="form-group">
-              <label for="inputName">Nome Exibido</label>
-              <input type="text" id="inputName" class="input-field" placeholder="Ex.: Emerson Silva">
+              <label for="selectAvatarFrame"><i data-lucide="circle-dot"></i> Moldura do Avatar</label>
+              <select id="selectAvatarFrame" class="input-field">
+                <option value="frame-gold">✦ Ouro Estelar (Black & Gold)</option>
+                <option value="frame-hologram">⚡ Cyber Holograma (Neon)</option>
+                <option value="frame-sakura">🌸 Pétalas de Sakura (Pastel)</option>
+                <option value="frame-minimal">⚪ Minimalista Clean</option>
+              </select>
+            </div>
+
+            <!-- Mascote / Badge de Status no Canto -->
+            <div class="form-group">
+              <label for="selectMascotStatus"><i data-lucide="smile"></i> Badge de Status / Mascote</label>
+              <select id="selectMascotStatus" class="input-field">
+                <option value="🌸 Online">🌸 Online</option>
+                <option value="🎮 Ao Vivo">🎮 Ao Vivo / Streaming</option>
+                <option value="✦ Holo-AI">✦ Holo-AI / Assistente</option>
+                <option value="⚡ Criando">⚡ Criando Conteúdo</option>
+                <option value="💤 AFK">💤 AFK / Offline</option>
+                <option value="none">Ocultar Badge</option>
+              </select>
             </div>
 
             <div class="form-group">
-              <label for="inputHandle">@ Nome de Usuário (Link Próprio)</label>
+              <label for="inputName">Nome Exibido</label>
+              <input type="text" id="inputName" class="input-field" placeholder="Ex.: Emerson Silva ou Yume">
+            </div>
+
+            <div class="form-group">
+              <label for="inputHandle">@ Nome de Usuário</label>
               <input type="text" id="inputHandle" class="input-field" placeholder="Ex.: emersonsilva">
+            </div>
+
+            <div class="form-group">
+              <label for="inputBrandName">Título da Plataforma (Marca no Topo)</label>
+              <input type="text" id="inputBrandName" class="input-field" placeholder="Ex.: Konekta ou YumeHub">
             </div>
 
             <div class="form-group full-width">
@@ -226,7 +262,7 @@
                 <input type="checkbox" id="inputVerified">
                 <span class="slider"></span>
               </label>
-              <span class="switch-label">Exibir selo de perfil verificado</span>
+              <span class="switch-label">Exibir selo de perfil verificado ✦</span>
             </div>
 
             <div class="form-group full-width">
@@ -239,42 +275,47 @@
 
         <!-- ABA 3: REDES SOCIAIS -->
         <div id="tab-socials" class="tab-panel" role="tabpanel">
-          <p class="tab-desc">Preencha os links das suas redes sociais. Apenas as redes preenchidas aparecerão na sua página principal.</p>
+          <p class="tab-desc">Preencha suas redes sociais. Você pode digitar apenas <code>@usuario</code>, <code>/canal</code> ou o link completo:</p>
           
           <form id="socialsForm" class="form-grid socials-grid">
             <div class="form-group">
               <label><i data-lucide="instagram"></i> Instagram</label>
-              <input type="url" id="socialInstagram" class="input-field" placeholder="https://instagram.com/seuperfil">
+              <input type="text" id="socialInstagram" class="input-field" placeholder="@seuperfil ou link">
             </div>
 
             <div class="form-group">
               <label><i data-lucide="phone"></i> WhatsApp</label>
-              <input type="text" id="socialWhatsApp" class="input-field" placeholder="https://wa.me/5511999999999 ou seu número">
+              <input type="text" id="socialWhatsApp" class="input-field" placeholder="11999999999 ou link wa.me">
             </div>
 
             <div class="form-group">
               <label><i data-lucide="linkedin"></i> LinkedIn</label>
-              <input type="url" id="socialLinkedIn" class="input-field" placeholder="https://linkedin.com/in/seuperfil">
+              <input type="text" id="socialLinkedIn" class="input-field" placeholder="@seuperfil ou link">
             </div>
 
             <div class="form-group">
               <label><i data-lucide="github"></i> GitHub</label>
-              <input type="url" id="socialGitHub" class="input-field" placeholder="https://github.com/seuperfil">
+              <input type="text" id="socialGitHub" class="input-field" placeholder="@seuperfil ou link">
             </div>
 
             <div class="form-group">
               <label><i data-lucide="youtube"></i> YouTube</label>
-              <input type="url" id="socialYouTube" class="input-field" placeholder="https://youtube.com/@seucanal">
+              <input type="text" id="socialYouTube" class="input-field" placeholder="@seucanal ou /c/canal">
             </div>
 
             <div class="form-group">
               <label><i data-lucide="twitter"></i> X / Twitter</label>
-              <input type="url" id="socialTwitter" class="input-field" placeholder="https://x.com/seuperfil">
+              <input type="text" id="socialTwitter" class="input-field" placeholder="@seuperfil">
+            </div>
+
+            <div class="form-group">
+              <label><i data-lucide="tv"></i> Twitch</label>
+              <input type="text" id="socialTwitch" class="input-field" placeholder="@seucanal ou seucanal">
             </div>
 
             <div class="form-group">
               <label><i data-lucide="music"></i> TikTok</label>
-              <input type="url" id="socialTikTok" class="input-field" placeholder="https://tiktok.com/@seuperfil">
+              <input type="text" id="socialTikTok" class="input-field" placeholder="@seuperfil">
             </div>
 
             <div class="form-group">
@@ -294,13 +335,75 @@
         <div id="tab-theme" class="tab-panel" role="tabpanel">
           <div class="theme-selection-wrap">
             
+            <!-- SELEÇÃO DE TEMA PRINCIPAL -->
+            <div class="theme-picker-section">
+              <h4>Temas Visuais de Destaque</h4>
+              <p class="tab-desc">Escolha entre a estética anime sofisticada, cyberpunk ou pastel delicada:</p>
+
+              <div class="themes-grid" id="themesGrid">
+                
+                <!-- 1. Noite Dourada (Black & Gold) -->
+                <div class="theme-card active" data-theme-name="black-gold">
+                  <div class="theme-preview-box preview-black-gold">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Noite Dourada</strong>
+                    <span>✦ Black & Gold sofisticado com ouro metálico</span>
+                  </div>
+                </div>
+
+                <!-- 2. Cyber Neon / Estelar -->
+                <div class="theme-card" data-theme-name="cyber-neon">
+                  <div class="theme-preview-box preview-cyber-neon">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Cyber Neon / Estelar</strong>
+                    <span>⚡ Waifu tech, azul profundo, ciano e magenta</span>
+                  </div>
+                </div>
+
+                <!-- 3. Claro Minimalista / Pastel -->
+                <div class="theme-card" data-theme-name="pastel-sakura">
+                  <div class="theme-preview-box preview-pastel-sakura">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Claro Minimalista / Pastel</strong>
+                    <span>🌸 Fundo marfim limpo, sakura e detalhes suaves</span>
+                  </div>
+                </div>
+
+                <!-- 4. Escuro Moderno -->
+                <div class="theme-card" data-theme-name="dark-modern">
+                  <div class="theme-preview-box preview-dark-modern">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Escuro Moderno</strong>
+                    <span>Grafite e vidro fosco</span>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
             <!-- SEÇÃO DE WALLPAPER -->
-            <div class="wallpaper-config-box">
+            <div class="wallpaper-config-box" style="margin-top: 20px;">
               <div class="section-title-wrap">
                 <div class="badge-icon"><i data-lucide="image"></i></div>
                 <div>
                   <h4>Plano de Fundo & Wallpaper Personalizado</h4>
-                  <p class="tab-desc">Escolha uma imagem de fundo, faça upload do seu computador ou use nossos presets.</p>
+                  <p class="tab-desc">Escolha uma imagem de fundo, envie uma foto ou use presets estéticos.</p>
                 </div>
               </div>
 
@@ -320,11 +423,11 @@
                 </button>
                 <button type="button" class="wp-preset-card" data-wp="https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1200&q=80">
                   <div class="wp-thumb" style="background-image: url('https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=200&q=80');"></div>
-                  <span>Aurora Cósmica</span>
+                  <span>Aurora Estelar</span>
                 </button>
-                <button type="button" class="wp-preset-card" data-wp="https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=1200&q=80">
-                  <div class="wp-thumb" style="background-image: url('https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=200&q=80');"></div>
-                  <span>Floresta Suave</span>
+                <button type="button" class="wp-preset-card" data-wp="https://images.unsplash.com/photo-1522383225653-ed111181a951?auto=format&fit=crop&w=1200&q=80">
+                  <div class="wp-thumb" style="background-image: url('https://images.unsplash.com/photo-1522383225653-ed111181a951?auto=format&fit=crop&w=200&q=80');"></div>
+                  <span>Sakura Blossom</span>
                 </button>
               </div>
 
@@ -332,10 +435,10 @@
               <div class="wallpaper-inputs-row">
                 <div class="form-group flex-1">
                   <label for="inputWallpaperUrl"><i data-lucide="link"></i> URL da Imagem de Fundo</label>
-                  <input type="url" id="inputWallpaperUrl" class="input-field" placeholder="https://exemplo.com/foto.jpg">
+                  <input type="url" id="inputWallpaperUrl" class="input-field" placeholder="https://exemplo.com/wallpaper.jpg">
                 </div>
                 <div class="form-group">
-                  <label><i data-lucide="upload"></i> Upload do PC</label>
+                  <label><i data-lucide="upload"></i> Upload do Computador</label>
                   <label class="btn btn-secondary file-upload-btn">
                     <i data-lucide="image-plus"></i> Escolher Arquivo
                     <input type="file" id="inputWallpaperFile" accept="image/*" style="display: none;">
@@ -355,7 +458,7 @@
 
                 <div class="slider-control-group">
                   <div class="slider-label-row">
-                    <span><i data-lucide="sun-medium"></i> Escurecer / Contraste (Overlay)</span>
+                    <span><i data-lucide="sun-medium"></i> Escurecimento / Contraste</span>
                     <strong id="overlayValueLabel">40%</strong>
                   </div>
                   <input type="range" id="wallpaperOverlaySlider" min="0" max="90" value="40" class="range-slider">
@@ -369,81 +472,13 @@
               </div>
             </div>
 
-            <!-- SELEÇÃO DE TEMA BASE -->
-            <div class="theme-picker-section">
-              <h4>Temas de Cores Base</h4>
-              <p class="tab-desc">Selecione o esquema de cores dos botões e tipografia:</p>
-
-              <div class="themes-grid" id="themesGrid">
-                <div class="theme-card" data-theme-name="dark-modern">
-                  <div class="theme-preview-box preview-dark-modern">
-                    <div class="preview-avatar"></div>
-                    <div class="preview-line"></div>
-                    <div class="preview-btn"></div>
-                  </div>
-                  <div class="theme-info">
-                    <strong>Escuro Moderno</strong>
-                    <span>Grafite, vidro e azul neon</span>
-                  </div>
-                </div>
-
-                <div class="theme-card" data-theme-name="light-minimal">
-                  <div class="theme-preview-box preview-light-minimal">
-                    <div class="preview-avatar"></div>
-                    <div class="preview-line"></div>
-                    <div class="preview-btn"></div>
-                  </div>
-                  <div class="theme-info">
-                    <strong>Claro Minimalista</strong>
-                    <span>Fundo limpo e alto contraste</span>
-                  </div>
-                </div>
-
-                <div class="theme-card" data-theme-name="vibrant-gradient">
-                  <div class="theme-preview-box preview-vibrant-gradient">
-                    <div class="preview-avatar"></div>
-                    <div class="preview-line"></div>
-                    <div class="preview-btn"></div>
-                  </div>
-                  <div class="theme-info">
-                    <strong>Gradiente Vibrante</strong>
-                    <span>Rosa, violeta e dourado</span>
-                  </div>
-                </div>
-
-                <div class="theme-card" data-theme-name="neon-cyber">
-                  <div class="theme-preview-box preview-neon-cyber">
-                    <div class="preview-avatar"></div>
-                    <div class="preview-line"></div>
-                    <div class="preview-btn"></div>
-                  </div>
-                  <div class="theme-info">
-                    <strong>Neon Cyberpunk</strong>
-                    <span>Contornos esmeralda brilhantes</span>
-                  </div>
-                </div>
-
-                <div class="theme-card" data-theme-name="pastel-luxury">
-                  <div class="theme-preview-box preview-pastel-luxury">
-                    <div class="preview-avatar"></div>
-                    <div class="preview-line"></div>
-                    <div class="preview-btn"></div>
-                  </div>
-                  <div class="theme-info">
-                    <strong>Pastel & Elegância</strong>
-                    <span>Lavanda e champanhe suaves</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
             <!-- FORMATO DOS BOTÕES -->
             <div class="button-shape-selector">
               <h4>Estilo dos Botões de Link</h4>
               <div class="shape-options">
                 <button class="shape-btn" data-shape="rounded-pill">Arredondado Total (Pílula)</button>
                 <button class="shape-btn" data-shape="rounded-md">Cantos Suaves (Médio)</button>
-                <button class="shape-btn" data-shape="square">Quadrado Moderno</button>
+                <button class="shape-btn" data-shape="square">Quadrado Moderno / Tech</button>
               </div>
             </div>
 
@@ -462,7 +497,7 @@
                 <span class="url-prefix" id="accountUrlDomain">https://seusite.com/</span>
                 <strong class="url-handle" id="accountUrlHandle">@usuario</strong>
               </div>
-              <p class="account-url-desc">Este é o endereço que seus seguidores e visitantes usarão para acessar sua página.</p>
+              <p class="account-url-desc">Endereço direto que seus seguidores e comunidade usarão para acessar seus links.</p>
               <div class="account-url-actions">
                 <button type="button" class="btn btn-primary btn-sm" id="btnCopyAccountUrl">
                   <i data-lucide="copy"></i> Copiar Meu Link
@@ -475,7 +510,7 @@
 
             <!-- Arquitetura do Sistema de Contas -->
             <div class="auth-system-box">
-              <h4><i data-lucide="shield-check"></i> Como funciona o Sistema de Contas</h4>
+              <h4><i data-lucide="shield-check"></i> Como levar o Sistema de Contas para a Nuvem</h4>
               <p class="tab-desc">Para cada pessoa ter o seu próprio link e gerenciar seus conteúdos com segurança na nuvem, você pode integrar um backend leve:</p>
               
               <div class="backend-options-grid">
@@ -483,7 +518,7 @@
                   <span class="rec-badge">Recomendado & Gratuito</span>
                   <h5><i data-lucide="database"></i> Supabase (PostgreSQL + Auth)</h5>
                   <ul>
-                    <li>✓ Autenticação pronta (Email/Senha, Google, GitHub).</li>
+                    <li>✓ Autenticação pronta (Email/Senha, Google, Discord).</li>
                     <li>✓ Banco de dados relacional com salvamento instantâneo.</li>
                     <li>✓ Cada conta ganha uma URL única: <code>/@username</code>.</li>
                     <li>✓ Grátis para até 50.000 usuários ativos por mês.</li>
@@ -545,8 +580,8 @@
 
             <div class="danger-zone">
               <div class="danger-info">
-                <h4>Carregar Dados de Exemplo</h4>
-                <p>Quer ver uma demonstração pré-preenchida com fotos, links e redes prontas?</p>
+                <h4>Carregar Demonstração Pronta</h4>
+                <p>Deseja carregar uma demonstração temática completa com links, foto e redes de exemplo?</p>
               </div>
               <button id="resetDemoBtn" class="btn btn-secondary">
                 <i data-lucide="sparkles"></i> Carregar Demonstração
@@ -577,61 +612,75 @@
       <form id="linkForm" class="modal-body form-grid">
         <input type="hidden" id="editLinkId">
 
-        <!-- Campo URL com autodetecção inteligente -->
+        <!-- Seletor Rápido de Plataformas (com SVGs) -->
         <div class="form-group full-width">
-          <label for="linkInputUrl">Endereço Web (URL) *</label>
-          <input type="url" id="linkInputUrl" class="input-field" required placeholder="https://youtube.com/@seucanal, instagram, etc.">
-          <!-- Badge de detecção automática -->
+          <label>1. Escolha a Plataforma (Opcional)</label>
+          <div class="platform-svg-picker" id="platformSvgPicker">
+            <!-- Gerado dinamicamente a partir de PLATFORM_ICONS -->
+          </div>
+        </div>
+
+        <!-- Campo URL com Suporte a @ ou / e Autodetecção Inteligente -->
+        <div class="form-group full-width">
+          <label for="linkInputUrl">2. Endereço ou @Usuário *</label>
+          <div class="smart-url-container">
+            <span class="url-prefix-tag" id="urlPrefixTag">https://</span>
+            <input type="text" id="linkInputUrl" class="input-field smart-url-input" required placeholder="@seucanal, /canal ou link completo">
+          </div>
+          <p class="helper-text smart-url-hint">
+            💡 <strong>Dica rápida:</strong> você pode digitar apenas <code>@usuario</code> ou <code>/canal</code> (ex: no YouTube ou Twitch).
+          </p>
+          
+          <!-- Badge de detecção automática e preview do link final -->
           <div id="platformDetectBadge" class="platform-detect-badge" style="display: none;">
             <span class="badge-icon" id="detectBadgeIcon"></span>
             <span id="detectBadgeText">Plataforma detectada!</span>
           </div>
+          <div id="linkResolvedPreview" class="link-resolved-preview" style="display: none;">
+            <span>Link canônico:</span> <strong id="linkResolvedUrl"></strong>
+          </div>
         </div>
 
         <div class="form-group full-width">
-          <label for="linkInputTitle">Título do Link *</label>
+          <label for="linkInputTitle">3. Título do Link *</label>
           <input type="text" id="linkInputTitle" class="input-field" required placeholder="Ex.: Meu Canal no YouTube">
         </div>
 
         <div class="form-group full-width">
           <label for="linkInputSubtitle">Subtítulo / Descrição Rápida (Opcional)</label>
-          <input type="text" id="linkInputSubtitle" class="input-field" placeholder="Ex.: Assista meus tutoriais semanais">
-        </div>
-
-        <!-- Seletor Rápido de SVGs de Plataformas -->
-        <div class="form-group full-width">
-          <label>Ícone / Plataforma</label>
-          <p class="helper-text">Clique em uma plataforma abaixo para definir o SVG oficial ou digite um emoji:</p>
-          
-          <div class="platform-svg-picker" id="platformSvgPicker">
-            <!-- Gerado dinamicamente a partir de PLATFORM_ICONS -->
-          </div>
-
-          <div class="manual-icon-row" style="margin-top: 8px;">
-            <input type="text" id="linkInputIcon" class="input-field" placeholder="Ou digite um emoji (ex.: ⭐, 🚀)" maxlength="30">
-            <div class="emoji-presets">
-              <button type="button" class="preset-emoji" data-emoji="⭐">⭐</button>
-              <button type="button" class="preset-emoji" data-emoji="🚀">🚀</button>
-              <button type="button" class="preset-emoji" data-emoji="💼">💼</button>
-              <button type="button" class="preset-emoji" data-emoji="📚">📚</button>
-              <button type="button" class="preset-emoji" data-emoji="🔥">🔥</button>
-            </div>
-          </div>
+          <input type="text" id="linkInputSubtitle" class="input-field" placeholder="Ex.: Assista meus tutoriais e vídeos">
         </div>
 
         <div class="form-group full-width">
           <label for="linkInputCategory">Categoria / Grupo (Opcional)</label>
-          <input type="text" id="linkInputCategory" class="input-field" placeholder="Ex.: Projetos, Cursos, Contato">
+          <input type="text" id="linkInputCategory" class="input-field" placeholder="Ex.: Conteúdo, Projetos, Apoio">
         </div>
 
-        <div class="form-group full-width checkbox-card">
+        <!-- Ícone / Emoji manual -->
+        <div class="form-group full-width">
+          <label>Ícone Alternativo ou Emoji (Opcional)</label>
+          <div class="manual-icon-row">
+            <input type="text" id="linkInputIcon" class="input-field" placeholder="Ex.: youtube, twitch, ou emoji ⭐" maxlength="30">
+            <div class="emoji-presets">
+              <button type="button" class="preset-emoji" data-emoji="⭐">⭐</button>
+              <button type="button" class="preset-emoji" data-emoji="🚀">🚀</button>
+              <button type="button" class="preset-emoji" data-emoji="✦">✦</button>
+              <button type="button" class="preset-emoji" data-emoji="🌸">🌸</button>
+              <button type="button" class="preset-emoji" data-emoji="🔥">🔥</button>
+              <button type="button" class="preset-emoji" data-emoji="🎮">🎮</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card Raro / Destaque Especial -->
+        <div class="form-group full-width checkbox-card rare-card-toggle">
           <label class="switch-control">
             <input type="checkbox" id="linkInputHighlight">
             <span class="slider"></span>
           </label>
           <div class="checkbox-details">
-            <strong>Link em Destaque Especial ⭐</strong>
-            <span>Receberá um efeito visual de brilho pulsante e borda destacada para atrair mais cliques.</span>
+            <strong>✦ Card Raro / Destaque Especial (SSR)</strong>
+            <span>Receberá um efeito holográfico com brilho animado e badge de raridade para maximizar cliques.</span>
           </div>
         </div>
 
