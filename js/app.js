@@ -1,17 +1,47 @@
 /**
  * LINKTREE CLONE PRO - APLICAÇÃO PRINCIPAL
- * Gerenciamento de links, temas, perfil, redes sociais e sincronização com LocalStorage.
+ * Gerenciamento de links, temas, wallpapers, perfil, plataformas e sincronização LocalStorage.
  */
 
 // Chave do LocalStorage
-const STORAGE_KEY = 'linktree_pro_data_v1';
+const STORAGE_KEY = 'linktree_pro_data_v2';
+const PROFILES_STORAGE_KEY = 'linktree_pro_all_profiles_v2';
 
-// Dados Padrão (Demo inicial)
-const DEFAULT_DATA = {
+// 1. DADOS INICIAIS LIMPOS (Inicia sem nada preenchido conforme solicitado)
+const CLEAN_INITIAL_DATA = {
+  profile: {
+    name: '',
+    handle: '',
+    bio: '',
+    avatarUrl: '',
+    verified: false
+  },
+  socials: {
+    instagram: '',
+    whatsapp: '',
+    github: '',
+    linkedin: '',
+    youtube: '',
+    twitter: '',
+    tiktok: '',
+    email: ''
+  },
+  settings: {
+    theme: 'dark-modern',
+    buttonShape: 'rounded-pill',
+    wallpaper: 'none',
+    wallpaperBlur: 0,
+    wallpaperOverlay: 40
+  },
+  links: []
+};
+
+// 2. DADOS DE DEMONSTRAÇÃO (Opcional, para carregar pelo botão "Carregar Demonstração")
+const DEMO_DATA = {
   profile: {
     name: 'Emerson Silva',
     handle: 'emersonsilva',
-    bio: 'Desenvolvedor de Software & Criador de Conteúdo. Transformando café em soluções digitais elegantes 🚀',
+    bio: 'Desenvolvedor Full Stack & Criador de Conteúdo. Transformando café em soluções digitais elegantes 🚀',
     avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
     verified: true
   },
@@ -27,15 +57,18 @@ const DEFAULT_DATA = {
   },
   settings: {
     theme: 'dark-modern',
-    buttonShape: 'rounded-pill'
+    buttonShape: 'rounded-pill',
+    wallpaper: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80',
+    wallpaperBlur: 4,
+    wallpaperOverlay: 45
   },
   links: [
     {
       id: 'demo-1',
       title: '⭐ Curso Full Stack Moderno (30% OFF)',
       subtitle: 'Domine React, Node.js e Arquitetura Web de ponta',
-      url: 'https://google.com',
-      icon: '⭐',
+      url: 'https://youtube.com',
+      icon: 'youtube',
       category: 'Destaques',
       highlight: true,
       active: true,
@@ -43,10 +76,10 @@ const DEFAULT_DATA = {
     },
     {
       id: 'demo-2',
-      title: 'Meu Portfólio & Cases de Sucesso',
+      title: 'Meu Portfólio & Cases no GitHub',
       subtitle: 'Confira projetos reais e soluções em produção',
       url: 'https://github.com',
-      icon: '💼',
+      icon: 'github',
       category: 'Projetos',
       highlight: false,
       active: true,
@@ -54,36 +87,25 @@ const DEFAULT_DATA = {
     },
     {
       id: 'demo-3',
-      title: 'Canal no YouTube - Aulas Gratuitas',
-      subtitle: 'Vídeos práticos sobre código, carreira e boas práticas',
-      url: 'https://youtube.com',
-      icon: '🎥',
-      category: 'Conteúdo',
+      title: 'Falar Comigo no WhatsApp',
+      subtitle: 'Tire dúvidas ou solicite um orçamento rápido',
+      url: 'https://wa.me/5511999999999',
+      icon: 'whatsapp',
+      category: 'Contato',
       highlight: false,
       active: true,
-      clicks: 312
+      clicks: 215
     },
     {
       id: 'demo-4',
-      title: 'Agendar Mentoria / Consultoria 1-on-1',
+      title: 'Agendar Consultoria / Mentoria 1-on-1',
       subtitle: 'Sessão individual para acelerar seus objetivos',
       url: 'https://calendly.com',
-      icon: '🚀',
+      icon: 'calendar',
       category: 'Serviços',
       highlight: false,
       active: true,
       clicks: 45
-    },
-    {
-      id: 'demo-5',
-      title: 'Newsletter Semanal Tech & Dev',
-      subtitle: 'Receba resumos e novidades diretamente no seu e-mail',
-      url: 'https://substack.com',
-      icon: '📚',
-      category: 'Conteúdo',
-      highlight: false,
-      active: true,
-      clicks: 78
     }
   ]
 };
@@ -92,24 +114,35 @@ const DEFAULT_DATA = {
 let appState = loadState();
 
 /**
- * Carrega o estado do LocalStorage ou retorna os dados padrão
+ * Carrega o estado do LocalStorage ou inicia com dados limpos
  */
 function loadState() {
   try {
+    const urlParams = new URLSearchParams(window.location.search);
+    const requestedUser = urlParams.get('u');
+
+    // Se houver parâmetro de usuário na URL (ex: ?u=emersonsilva), carrega daquele perfil
+    if (requestedUser) {
+      const allProfiles = JSON.parse(localStorage.getItem(PROFILES_STORAGE_KEY) || '{}');
+      if (allProfiles[requestedUser]) {
+        return allProfiles[requestedUser];
+      }
+    }
+
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
       return {
-        profile: { ...DEFAULT_DATA.profile, ...(parsed.profile || {}) },
-        socials: { ...DEFAULT_DATA.socials, ...(parsed.socials || {}) },
-        settings: { ...DEFAULT_DATA.settings, ...(parsed.settings || {}) },
-        links: Array.isArray(parsed.links) ? parsed.links : DEFAULT_DATA.links
+        profile: { ...CLEAN_INITIAL_DATA.profile, ...(parsed.profile || {}) },
+        socials: { ...CLEAN_INITIAL_DATA.socials, ...(parsed.socials || {}) },
+        settings: { ...CLEAN_INITIAL_DATA.settings, ...(parsed.settings || {}) },
+        links: Array.isArray(parsed.links) ? parsed.links : []
       };
     }
   } catch (err) {
     console.error('Erro ao ler LocalStorage:', err);
   }
-  return JSON.parse(JSON.stringify(DEFAULT_DATA));
+  return JSON.parse(JSON.stringify(CLEAN_INITIAL_DATA));
 }
 
 /**
@@ -118,6 +151,17 @@ function loadState() {
 function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+
+    // Salva também no mapa de múltiplos perfis por username (se o handle estiver preenchido)
+    if (appState.profile && appState.profile.handle) {
+      const handle = appState.profile.handle.replace(/^@/, '').toLowerCase().trim();
+      if (handle) {
+        const allProfiles = JSON.parse(localStorage.getItem(PROFILES_STORAGE_KEY) || '{}');
+        allProfiles[handle] = JSON.parse(JSON.stringify(appState));
+        localStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(allProfiles));
+        updateSavedProfilesDropdown();
+      }
+    }
   } catch (err) {
     console.error('Erro ao salvar no LocalStorage:', err);
     showToast('Aviso: Armazenamento local pode estar cheio.', 'error');
@@ -130,9 +174,23 @@ function saveState() {
 document.addEventListener('DOMContentLoaded', () => {
   applyTheme(appState.settings.theme);
   applyButtonShape(appState.settings.buttonShape);
+  applyWallpaper(appState.settings.wallpaper, appState.settings.wallpaperBlur, appState.settings.wallpaperOverlay);
+
   renderPublicView();
+  renderPlatformPicker();
   initEventHandlers();
+  updateAccountUrlDisplay();
+  updateSavedProfilesDropdown();
   refreshLucideIcons();
+
+  // "Ao Abrir, já inicie na tela de gerenciar, sem nada preenchido"
+  // Apenas não abre no gerenciar se a URL pedir explicitamente a visão pública (?view=public ou se tiver ?u=...)
+  const urlParams = new URLSearchParams(window.location.search);
+  const isExplicitPublicView = urlParams.get('view') === 'public' || urlParams.has('u');
+
+  if (!isExplicitPublicView) {
+    openAdminModal('tab-links');
+  }
 });
 
 /**
@@ -157,13 +215,17 @@ function renderPublicView() {
   const verifiedBadgeEl = document.getElementById('verifiedBadge');
   const profileAvatarEl = document.getElementById('profileAvatar');
   const avatarFallbackEl = document.getElementById('avatarFallback');
+  const currentAccountLabel = document.getElementById('currentAccountLabel');
 
-  if (profileNameEl) profileNameEl.textContent = profile.name || 'Seu Nome';
-  if (profileHandleEl) {
-    const handle = (profile.handle || '').replace(/^@/, '');
-    profileHandleEl.textContent = handle ? `@${handle}` : '';
-  }
-  if (profileBioEl) profileBioEl.textContent = profile.bio || '';
+  const displayName = profile.name && profile.name.trim() !== '' ? profile.name : 'Seu Nome Aqui';
+  const displayHandle = profile.handle && profile.handle.trim() !== '' ? `@${profile.handle.replace(/^@/, '')}` : '@seulink';
+  const displayBio = profile.bio && profile.bio.trim() !== '' ? profile.bio : 'Clique em "Painel de Gerenciar" para adicionar sua bio e links!';
+
+  if (profileNameEl) profileNameEl.textContent = displayName;
+  if (profileHandleEl) profileHandleEl.textContent = displayHandle;
+  if (profileBioEl) profileBioEl.textContent = displayBio;
+  if (currentAccountLabel) currentAccountLabel.textContent = profile.handle ? `@${profile.handle.replace(/^@/, '')}` : 'Minha Conta';
+
   if (verifiedBadgeEl) {
     verifiedBadgeEl.style.display = profile.verified ? 'inline-flex' : 'none';
   }
@@ -193,7 +255,7 @@ function renderPublicView() {
  * Gera iniciais do nome para o fallback do avatar
  */
 function getInitials(name) {
-  if (!name) return 'LK';
+  if (!name || name.trim() === '') return 'TB';
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
@@ -218,9 +280,12 @@ function renderSocialLinks(socials) {
     { key: 'email', icon: 'mail', title: 'E-mail', isEmail: true }
   ];
 
+  let hasAnySocial = false;
+
   socialConfig.forEach(item => {
     let val = socials[item.key];
     if (val && val.trim() !== '') {
+      hasAnySocial = true;
       val = val.trim();
       let href = val;
       if (item.isEmail && !val.startsWith('mailto:')) {
@@ -242,6 +307,7 @@ function renderSocialLinks(socials) {
     }
   });
 
+  container.style.display = hasAnySocial ? 'flex' : 'none';
   refreshLucideIcons();
 }
 
@@ -255,7 +321,7 @@ function renderLinksList(links) {
   container.innerHTML = '';
 
   // Filtra apenas links ativos para o visitante
-  const activeLinks = links.filter(l => l.active !== false);
+  const activeLinks = (links || []).filter(l => l.active !== false);
 
   if (activeLinks.length === 0) {
     if (emptyState) emptyState.style.display = 'block';
@@ -287,7 +353,7 @@ function renderLinksList(links) {
       registerLinkClick(link.id);
     });
 
-    // Ícone / Emoji / Imagem
+    // Ícone SVG ou Emoji
     const iconHtml = formatIconHtml(link.icon);
 
     card.innerHTML = `
@@ -316,7 +382,7 @@ function renderLinksList(links) {
  * Registra clique no link
  */
 function registerLinkClick(linkId) {
-  const item = appState.links.find(l => l.id === linkId);
+  const item = (appState.links || []).find(l => l.id === linkId);
   if (item) {
     item.clicks = (item.clicks || 0) + 1;
     saveState();
@@ -336,18 +402,25 @@ function formatUrl(url) {
 }
 
 /**
- * Formata o ícone (suporta emoji, nome lucide ou fallback)
+ * Formata o ícone com suporte a SVG das Plataformas, Emojis ou Lucide Icons
  */
 function formatIconHtml(icon) {
   if (!icon || icon.trim() === '') {
     return '<i data-lucide="link"></i>';
   }
   icon = icon.trim();
-  // Se for emoji (caracteres especiais)
+
+  // 1. Verifica se é um ícone de plataforma SVG oficial
+  if (typeof PLATFORM_ICONS !== 'undefined' && PLATFORM_ICONS[icon.toLowerCase()]) {
+    return PLATFORM_ICONS[icon.toLowerCase()].svg;
+  }
+
+  // 2. Verifica se é emoji
   if (/\p{Extended_Pictographic}/u.test(icon) || icon.length <= 2) {
     return `<span class="emoji-icon">${icon}</span>`;
   }
-  // Se for nome de ícone lucide
+
+  // 3. Fallback para ícone Lucide
   return `<i data-lucide="${escapeHtml(icon.toLowerCase())}"></i>`;
 }
 
@@ -365,7 +438,7 @@ function escapeHtml(str) {
 }
 
 /* ========================================================
-   TEMAS E ESTILO
+   TEMAS E WALLPAPER PERSONALIZADO
    ======================================================== */
 const AVAILABLE_THEMES = ['dark-modern', 'light-minimal', 'vibrant-gradient', 'neon-cyber', 'pastel-luxury'];
 
@@ -377,13 +450,8 @@ function applyTheme(themeName) {
   appState.settings.theme = themeName;
   saveState();
 
-  // Atualiza classe ativa nos cards de temas do modal
   document.querySelectorAll('.theme-card').forEach(card => {
-    if (card.dataset.themeName === themeName) {
-      card.classList.add('active');
-    } else {
-      card.classList.remove('active');
-    }
+    card.classList.toggle('active', card.dataset.themeName === themeName);
   });
 }
 
@@ -401,6 +469,59 @@ function applyButtonShape(shape) {
   });
 }
 
+/**
+ * Aplica Wallpaper / Imagem de Plano de Fundo com Blur e Overlay
+ */
+function applyWallpaper(wallpaperUrl, blur = 0, overlay = 40) {
+  const layer = document.getElementById('wallpaperLayer');
+  const overlayEl = document.getElementById('wallpaperOverlay');
+  const defaultBlobs = document.getElementById('defaultBlobs');
+  const blurSlider = document.getElementById('wallpaperBlurSlider');
+  const blurLabel = document.getElementById('blurValueLabel');
+  const overlaySlider = document.getElementById('wallpaperOverlaySlider');
+  const overlayLabel = document.getElementById('overlayValueLabel');
+  const inputWpUrl = document.getElementById('inputWallpaperUrl');
+
+  appState.settings.wallpaper = wallpaperUrl;
+  appState.settings.wallpaperBlur = parseInt(blur, 10) || 0;
+  appState.settings.wallpaperOverlay = parseInt(overlay, 10) || 0;
+  saveState();
+
+  if (blurSlider) blurSlider.value = appState.settings.wallpaperBlur;
+  if (blurLabel) blurLabel.textContent = `${appState.settings.wallpaperBlur}px`;
+  if (overlaySlider) overlaySlider.value = appState.settings.wallpaperOverlay;
+  if (overlayLabel) overlayLabel.textContent = `${appState.settings.wallpaperOverlay}%`;
+  if (inputWpUrl && wallpaperUrl && wallpaperUrl !== 'none') inputWpUrl.value = wallpaperUrl;
+
+  // Atualiza classe ativa nos presets de wallpaper
+  document.querySelectorAll('.wp-preset-card').forEach(card => {
+    card.classList.toggle('active', card.dataset.wp === wallpaperUrl);
+  });
+
+  if (wallpaperUrl && wallpaperUrl !== 'none' && wallpaperUrl.trim() !== '') {
+    if (layer) {
+      layer.style.backgroundImage = `url('${wallpaperUrl}')`;
+      layer.style.filter = `blur(${appState.settings.wallpaperBlur}px)`;
+      layer.classList.add('active');
+    }
+    if (overlayEl) {
+      const alpha = (appState.settings.wallpaperOverlay / 100).toFixed(2);
+      overlayEl.style.backgroundColor = `rgba(0, 0, 0, ${alpha})`;
+      overlayEl.classList.add('active');
+    }
+    if (defaultBlobs) defaultBlobs.style.opacity = '0.2';
+  } else {
+    if (layer) {
+      layer.style.backgroundImage = 'none';
+      layer.classList.remove('active');
+    }
+    if (overlayEl) {
+      overlayEl.classList.remove('active');
+    }
+    if (defaultBlobs) defaultBlobs.style.opacity = '1';
+  }
+}
+
 function cycleTheme() {
   const currentIndex = AVAILABLE_THEMES.indexOf(appState.settings.theme);
   const nextIndex = (currentIndex + 1) % AVAILABLE_THEMES.length;
@@ -415,6 +536,59 @@ function cycleTheme() {
     'pastel-luxury': 'Pastel & Elegância'
   };
   showToast(`Tema alterado para: ${themeLabels[nextTheme] || nextTheme}`);
+}
+
+/* ========================================================
+   SELETOR DE SVGS DE PLATAFORMAS & AUTODETECÇÃO
+   ======================================================== */
+function renderPlatformPicker() {
+  const container = document.getElementById('platformSvgPicker');
+  if (!container || typeof PLATFORM_ICONS === 'undefined') return;
+  container.innerHTML = '';
+
+  for (const [key, platform] of Object.entries(PLATFORM_ICONS)) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'platform-btn-pick';
+    btn.dataset.platformKey = key;
+    btn.innerHTML = `${platform.svg} <span>${escapeHtml(platform.name)}</span>`;
+
+    btn.addEventListener('click', () => {
+      selectPlatform(key);
+    });
+
+    container.appendChild(btn);
+  }
+}
+
+function selectPlatform(platformKey) {
+  if (typeof PLATFORM_ICONS === 'undefined' || !PLATFORM_ICONS[platformKey]) return;
+
+  const platform = PLATFORM_ICONS[platformKey];
+  const iconInput = document.getElementById('linkInputIcon');
+  const titleInput = document.getElementById('linkInputTitle');
+  const detectBadge = document.getElementById('platformDetectBadge');
+  const detectBadgeIcon = document.getElementById('detectBadgeIcon');
+  const detectBadgeText = document.getElementById('detectBadgeText');
+
+  if (iconInput) iconInput.value = platformKey;
+
+  // Sugere título caso o campo esteja vazio
+  if (titleInput && (!titleInput.value || titleInput.value.trim() === '')) {
+    titleInput.value = platform.defaultTitle;
+  }
+
+  // Atualiza botões ativos no picker
+  document.querySelectorAll('.platform-btn-pick').forEach(b => {
+    b.classList.toggle('active', b.dataset.platformKey === platformKey);
+  });
+
+  // Exibe badge de confirmação
+  if (detectBadge) {
+    detectBadge.style.display = 'flex';
+    if (detectBadgeIcon) detectBadgeIcon.innerHTML = platform.svg;
+    if (detectBadgeText) detectBadgeText.textContent = `Plataforma selecionada: ${platform.name}`;
+  }
 }
 
 /* ========================================================
@@ -459,11 +633,11 @@ function switchTab(tabId) {
  * Preenche os formulários do painel de administração com os dados do appState
  */
 function populateAdminFields() {
-  const { profile, socials, links } = appState;
+  const { profile, socials, links, settings } = appState;
 
-  // Atualiza badge de contagem de links
+  // Badge contagem de links
   const linksCountBadge = document.getElementById('linksCountBadge');
-  if (linksCountBadge) linksCountBadge.textContent = links.length;
+  if (linksCountBadge) linksCountBadge.textContent = (links || []).length;
 
   // Perfil
   const inputName = document.getElementById('inputName');
@@ -485,14 +659,18 @@ function populateAdminFields() {
   updateAvatarPreview(profile.avatarUrl, profile.name);
 
   // Redes Sociais
-  for (const [key, val] of Object.entries(socials)) {
+  for (const [key, val] of Object.entries(socials || {})) {
     const input = document.getElementById(`social${capitalize(key)}`);
     if (input) input.value = val || '';
   }
 
-  // Temas
-  applyTheme(appState.settings.theme);
-  applyButtonShape(appState.settings.buttonShape);
+  // Temas e Wallpaper
+  applyTheme(settings.theme);
+  applyButtonShape(settings.buttonShape);
+  applyWallpaper(settings.wallpaper, settings.wallpaperBlur, settings.wallpaperOverlay);
+
+  // Conta & URL
+  updateAccountUrlDisplay();
 }
 
 function capitalize(str) {
@@ -515,6 +693,49 @@ function updateAvatarPreview(url, name) {
   }
 }
 
+/**
+ * Atualiza o display da URL de link único
+ */
+function updateAccountUrlDisplay() {
+  const domainEl = document.getElementById('accountUrlDomain');
+  const handleEl = document.getElementById('accountUrlHandle');
+  if (!domainEl || !handleEl) return;
+
+  const currentOrigin = window.location.origin;
+  const currentPath = window.location.pathname.replace(/\/index\.html$/, '');
+  const base = `${currentOrigin}${currentPath}/`;
+  const handle = appState.profile && appState.profile.handle ? appState.profile.handle.replace(/^@/, '') : 'seulink';
+
+  domainEl.textContent = base;
+  handleEl.textContent = `?u=${handle}`;
+}
+
+/**
+ * Atualiza dropdown de perfis salvos neste navegador
+ */
+function updateSavedProfilesDropdown() {
+  const select = document.getElementById('selectSavedProfiles');
+  if (!select) return;
+
+  const currentHandle = appState.profile && appState.profile.handle ? appState.profile.handle.replace(/^@/, '').toLowerCase() : '';
+  const allProfiles = JSON.parse(localStorage.getItem(PROFILES_STORAGE_KEY) || '{}');
+
+  select.innerHTML = '';
+  const currentOpt = document.createElement('option');
+  currentOpt.value = 'current';
+  currentOpt.textContent = `Perfil Ativo (${currentHandle ? '@' + currentHandle : 'Sem @usuário'})`;
+  select.appendChild(currentOpt);
+
+  for (const handle of Object.keys(allProfiles)) {
+    if (handle !== currentHandle) {
+      const opt = document.createElement('option');
+      opt.value = handle;
+      opt.textContent = `@${handle}`;
+      select.appendChild(opt);
+    }
+  }
+}
+
 /* ========================================================
    LISTA DE GERENCIAMENTO DE LINKS NO ADMIN (DRAG & DROP)
    ======================================================== */
@@ -523,12 +744,12 @@ function renderAdminLinksList() {
   if (!container) return;
   container.innerHTML = '';
 
-  const { links } = appState;
+  const links = appState.links || [];
 
   if (links.length === 0) {
     container.innerHTML = `
       <div class="empty-state">
-        <p>Você ainda não possui nenhum link. Clique em <strong>"Novo Link"</strong> para começar!</p>
+        <p>Você ainda não possui nenhum link. Clique em <strong>"Novo Link"</strong> para adicionar!</p>
       </div>
     `;
     return;
@@ -584,7 +805,7 @@ function renderAdminLinksList() {
       </div>
     `;
 
-    // Eventos de Ações
+    // Eventos
     const btnUp = item.querySelector('.btn-move-up');
     const btnDown = item.querySelector('.btn-move-down');
     const toggleActive = item.querySelector('.toggle-active-checkbox');
@@ -616,7 +837,7 @@ function renderAdminLinksList() {
       btnDelete.addEventListener('click', () => deleteLink(link.id));
     }
 
-    // HTML5 Drag and Drop Handlers
+    // HTML5 Drag and Drop
     item.addEventListener('dragstart', handleDragStart);
     item.addEventListener('dragover', handleDragOver);
     item.addEventListener('drop', handleDrop);
@@ -628,7 +849,7 @@ function renderAdminLinksList() {
   refreshLucideIcons();
 }
 
-// Drag & Drop State
+// Drag & Drop Handlers
 let draggedIndex = null;
 
 function handleDragStart(e) {
@@ -687,9 +908,14 @@ function openLinkEditModal(linkId = null) {
   const modal = document.getElementById('linkEditModal');
   const form = document.getElementById('linkForm');
   const titleEl = document.getElementById('linkModalTitle');
+  const detectBadge = document.getElementById('platformDetectBadge');
   if (!modal || !form) return;
 
   form.reset();
+  if (detectBadge) detectBadge.style.display = 'none';
+
+  // Limpa botões ativos de plataforma
+  document.querySelectorAll('.platform-btn-pick').forEach(b => b.classList.remove('active'));
 
   if (linkId) {
     const link = appState.links.find(l => l.id === linkId);
@@ -703,6 +929,15 @@ function openLinkEditModal(linkId = null) {
     document.getElementById('linkInputCategory').value = link.category || '';
     document.getElementById('linkInputHighlight').checked = !!link.highlight;
     document.getElementById('linkInputActive').checked = link.active !== false;
+
+    // Destaca botão da plataforma se corresponder
+    if (link.icon) {
+      document.querySelectorAll('.platform-btn-pick').forEach(b => {
+        if (b.dataset.platformKey === link.icon.toLowerCase()) {
+          b.classList.add('active');
+        }
+      });
+    }
   } else {
     titleEl.textContent = 'Adicionar Novo Link';
     document.getElementById('editLinkId').value = '';
@@ -712,7 +947,7 @@ function openLinkEditModal(linkId = null) {
 
   modal.classList.add('open');
   modal.setAttribute('aria-hidden', 'false');
-  document.getElementById('linkInputTitle').focus();
+  document.getElementById('linkInputUrl').focus();
   refreshLucideIcons();
 }
 
@@ -730,18 +965,23 @@ function openShareModal() {
   const modal = document.getElementById('shareModal');
   if (!modal) return;
 
-  const currentUrl = window.location.href;
+  const handle = appState.profile && appState.profile.handle ? appState.profile.handle.replace(/^@/, '') : '';
+  let shareUrl = window.location.origin + window.location.pathname;
+  if (handle) {
+    shareUrl += `?u=${encodeURIComponent(handle)}`;
+  }
+
   const urlInput = document.getElementById('shareUrlInput');
   const qrImg = document.getElementById('qrCodeImage');
-  if (urlInput) urlInput.value = currentUrl;
+  if (urlInput) urlInput.value = shareUrl;
 
-  // Gera o QR Code utilizando a API pública leve do QR Server
+  // Gera o QR Code utilizando a API pública do QR Server
   if (qrImg) {
-    qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(currentUrl)}&margin=10`;
+    qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(shareUrl)}&margin=10`;
   }
 
   // Prepara botões de redes sociais
-  const textMsg = encodeURIComponent(`Confira meus links e conteúdos em: ${currentUrl}`);
+  const textMsg = encodeURIComponent(`Confira meus links e conteúdos em: ${shareUrl}`);
   
   const btnWa = document.getElementById('shareWhatsAppBtn');
   if (btnWa) btnWa.href = `https://api.whatsapp.com/send?text=${textMsg}`;
@@ -750,10 +990,10 @@ function openShareModal() {
   if (btnTw) btnTw.href = `https://twitter.com/intent/tweet?text=${textMsg}`;
 
   const btnLi = document.getElementById('shareLinkedInBtn');
-  if (btnLi) btnLi.href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(currentUrl)}`;
+  if (btnLi) btnLi.href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`;
 
   const btnTg = document.getElementById('shareTelegramBtn');
-  if (btnTg) btnTg.href = `https://t.me/share/url?url=${encodeURIComponent(currentUrl)}&text=${textMsg}`;
+  if (btnTg) btnTg.href = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${textMsg}`;
 
   modal.classList.add('open');
   modal.setAttribute('aria-hidden', 'false');
@@ -835,11 +1075,17 @@ function initEventHandlers() {
   const openAdminBtn = document.getElementById('openAdminBtn');
   if (openAdminBtn) openAdminBtn.addEventListener('click', () => openAdminModal());
 
+  // Botão "Ver Página" dentro do header do Admin Modal
+  const btnPreviewPublic = document.getElementById('btnPreviewPublic');
+  if (btnPreviewPublic) btnPreviewPublic.addEventListener('click', closeAdminModal);
+
   // 2. Botão de Copiar URL no Rodapé
   const copyUrlFooterBtn = document.getElementById('copyUrlFooterBtn');
   if (copyUrlFooterBtn) {
     copyUrlFooterBtn.addEventListener('click', () => {
-      copyToClipboard(window.location.href, 'Link da sua página copiado!');
+      const handle = appState.profile && appState.profile.handle ? appState.profile.handle.replace(/^@/, '') : '';
+      const url = handle ? `${window.location.origin}${window.location.pathname}?u=${encodeURIComponent(handle)}` : window.location.href;
+      copyToClipboard(url, 'Link da sua página copiado!');
     });
   }
 
@@ -859,7 +1105,39 @@ function initEventHandlers() {
     addNewLinkBtn.addEventListener('click', () => openLinkEditModal());
   }
 
-  // 5. Modal de Edição de Link: Salvar & Fechar
+  // 5. Modal de Edição de Link: Autodetecção Inteligente de URLs de Plataformas
+  const linkInputUrl = document.getElementById('linkInputUrl');
+  if (linkInputUrl) {
+    linkInputUrl.addEventListener('input', () => {
+      const url = linkInputUrl.value.trim();
+      if (typeof detectPlatformFromUrl === 'function') {
+        const detected = detectPlatformFromUrl(url);
+        const detectBadge = document.getElementById('platformDetectBadge');
+        const detectBadgeIcon = document.getElementById('detectBadgeIcon');
+        const detectBadgeText = document.getElementById('detectBadgeText');
+        const iconInput = document.getElementById('linkInputIcon');
+        const titleInput = document.getElementById('linkInputTitle');
+
+        if (detected) {
+          if (detectBadge) detectBadge.style.display = 'flex';
+          if (detectBadgeIcon) detectBadgeIcon.innerHTML = detected.svg;
+          if (detectBadgeText) detectBadgeText.textContent = `Plataforma detectada: ${detected.name} ✨`;
+          if (iconInput) iconInput.value = detected.key;
+
+          // Sugere título se estiver vazio
+          if (titleInput && (!titleInput.value || titleInput.value.trim() === '')) {
+            titleInput.value = detected.defaultTitle;
+          }
+
+          // Ativa o botão no picker
+          document.querySelectorAll('.platform-btn-pick').forEach(b => {
+            b.classList.toggle('active', b.dataset.platformKey === detected.key);
+          });
+        }
+      }
+    });
+  }
+
   const closeLinkModalBtn = document.getElementById('closeLinkModalBtn');
   if (closeLinkModalBtn) closeLinkModalBtn.addEventListener('click', closeLinkEditModal);
 
@@ -871,9 +1149,11 @@ function initEventHandlers() {
     btn.addEventListener('click', () => {
       const input = document.getElementById('linkInputIcon');
       if (input) input.value = btn.dataset.emoji;
+      document.querySelectorAll('.platform-btn-pick').forEach(b => b.classList.remove('active'));
     });
   });
 
+  // Submit do formulário de link
   const linkForm = document.getElementById('linkForm');
   if (linkForm) {
     linkForm.addEventListener('submit', (e) => {
@@ -891,6 +1171,8 @@ function initEventHandlers() {
         showToast('Preencha os campos obrigatórios.', 'error');
         return;
       }
+
+      if (!appState.links) appState.links = [];
 
       if (id) {
         // Atualizar existente
@@ -954,7 +1236,7 @@ function initEventHandlers() {
     });
   }
 
-  // Upload local de imagem para o Avatar (DataURL Base64 para persistir no LocalStorage)
+  // Upload local de foto de perfil
   const inputAvatarFile = document.getElementById('inputAvatarFile');
   if (inputAvatarFile) {
     inputAvatarFile.addEventListener('change', (e) => {
@@ -969,7 +1251,7 @@ function initEventHandlers() {
           const base64 = evt.target.result;
           if (inputAvatarUrl) inputAvatarUrl.value = base64;
           updateAvatarPreview(base64, inputName ? inputName.value : '');
-          showToast('Imagem carregada! Não esqueça de salvar.');
+          showToast('Imagem carregada! Clique em Salvar Perfil.');
         };
         reader.readAsDataURL(file);
       }
@@ -979,15 +1261,20 @@ function initEventHandlers() {
   if (profileForm) {
     profileForm.addEventListener('submit', (e) => {
       e.preventDefault();
+      const rawHandle = document.getElementById('inputHandle').value.trim();
+      const cleanHandle = rawHandle.replace(/^@/, '').toLowerCase();
+
       appState.profile = {
         name: document.getElementById('inputName').value.trim(),
-        handle: document.getElementById('inputHandle').value.trim(),
+        handle: cleanHandle,
         bio: document.getElementById('inputBio').value.trim(),
         avatarUrl: document.getElementById('inputAvatarUrl').value.trim(),
         verified: document.getElementById('inputVerified').checked
       };
+
       saveState();
       renderPublicView();
+      updateAccountUrlDisplay();
       showToast('Perfil salvo com sucesso!');
     });
   }
@@ -1018,7 +1305,7 @@ function initEventHandlers() {
     card.addEventListener('click', () => {
       const themeName = card.dataset.themeName;
       applyTheme(themeName);
-      showToast('Tema aplicado!');
+      showToast('Tema de cores aplicado!');
     });
   });
 
@@ -1030,34 +1317,144 @@ function initEventHandlers() {
     });
   });
 
-  // 9. Backup & Exportação JSON
-  const exportDataBtn = document.getElementById('exportDataBtn');
-  if (exportDataBtn) {
-    exportDataBtn.addEventListener('click', exportBackupJson);
+  // 9. Wallpaper: Presets, Upload, URL e Sliders
+  document.querySelectorAll('.wp-preset-card').forEach(card => {
+    card.addEventListener('click', () => {
+      const wp = card.dataset.wp;
+      applyWallpaper(wp, appState.settings.wallpaperBlur, appState.settings.wallpaperOverlay);
+      showToast('Plano de fundo atualizado!');
+    });
+  });
+
+  const inputWallpaperUrl = document.getElementById('inputWallpaperUrl');
+  if (inputWallpaperUrl) {
+    inputWallpaperUrl.addEventListener('change', () => {
+      const url = inputWallpaperUrl.value.trim();
+      applyWallpaper(url, appState.settings.wallpaperBlur, appState.settings.wallpaperOverlay);
+      showToast('Wallpaper aplicado!');
+    });
   }
 
-  const importFileInput = document.getElementById('importFileInput');
-  if (importFileInput) {
-    importFileInput.addEventListener('change', importBackupJson);
-  }
-
-  const resetDemoBtn = document.getElementById('resetDemoBtn');
-  if (resetDemoBtn) {
-    resetDemoBtn.addEventListener('click', () => {
-      if (confirm('Atenção: todos os seus dados atuais serão substituídos pelos de exemplo. Deseja continuar?')) {
-        appState = JSON.parse(JSON.stringify(DEFAULT_DATA));
-        saveState();
-        applyTheme(appState.settings.theme);
-        applyButtonShape(appState.settings.buttonShape);
-        populateAdminFields();
-        renderAdminLinksList();
-        renderPublicView();
-        showToast('Dados restaurados para o padrão com sucesso!');
+  const inputWallpaperFile = document.getElementById('inputWallpaperFile');
+  if (inputWallpaperFile) {
+    inputWallpaperFile.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        if (file.size > 3 * 1024 * 1024) {
+          showToast('A imagem deve ter no máximo 3MB.', 'error');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+          const base64 = evt.target.result;
+          applyWallpaper(base64, appState.settings.wallpaperBlur, appState.settings.wallpaperOverlay);
+          showToast('Wallpaper do computador carregado com sucesso!');
+        };
+        reader.readAsDataURL(file);
       }
     });
   }
 
-  // 10. Modal de Compartilhar
+  const blurSlider = document.getElementById('wallpaperBlurSlider');
+  if (blurSlider) {
+    blurSlider.addEventListener('input', () => {
+      applyWallpaper(appState.settings.wallpaper, blurSlider.value, appState.settings.wallpaperOverlay);
+    });
+  }
+
+  const overlaySlider = document.getElementById('wallpaperOverlaySlider');
+  if (overlaySlider) {
+    overlaySlider.addEventListener('input', () => {
+      applyWallpaper(appState.settings.wallpaper, appState.settings.wallpaperBlur, overlaySlider.value);
+    });
+  }
+
+  const btnResetWallpaper = document.getElementById('btnResetWallpaper');
+  if (btnResetWallpaper) {
+    btnResetWallpaper.addEventListener('click', () => {
+      if (inputWallpaperUrl) inputWallpaperUrl.value = '';
+      applyWallpaper('none', 0, 40);
+      showToast('Fundo restaurado para o padrão do tema.');
+    });
+  }
+
+  // 10. Conta & Link Único
+  const btnCopyAccountUrl = document.getElementById('btnCopyAccountUrl');
+  if (btnCopyAccountUrl) {
+    btnCopyAccountUrl.addEventListener('click', () => {
+      const handle = appState.profile && appState.profile.handle ? appState.profile.handle.replace(/^@/, '') : 'seulink';
+      const link = `${window.location.origin}${window.location.pathname}?u=${encodeURIComponent(handle)}`;
+      copyToClipboard(link, 'Link público exclusivo copiado com sucesso!');
+    });
+  }
+
+  const btnTestAccountUrl = document.getElementById('btnTestAccountUrl');
+  if (btnTestAccountUrl) {
+    btnTestAccountUrl.addEventListener('click', () => {
+      const handle = appState.profile && appState.profile.handle ? appState.profile.handle.replace(/^@/, '') : 'seulink';
+      const link = `${window.location.origin}${window.location.pathname}?u=${encodeURIComponent(handle)}`;
+      window.open(link, '_blank');
+    });
+  }
+
+  const selectSavedProfiles = document.getElementById('selectSavedProfiles');
+  if (selectSavedProfiles) {
+    selectSavedProfiles.addEventListener('change', () => {
+      const chosen = selectSavedProfiles.value;
+      if (chosen && chosen !== 'current') {
+        const allProfiles = JSON.parse(localStorage.getItem(PROFILES_STORAGE_KEY) || '{}');
+        if (allProfiles[chosen]) {
+          appState = JSON.parse(JSON.stringify(allProfiles[chosen]));
+          saveState();
+          populateAdminFields();
+          renderAdminLinksList();
+          renderPublicView();
+          showToast(`Perfil @${chosen} carregado com sucesso!`);
+        }
+      }
+    });
+  }
+
+  const btnCreateNewProfile = document.getElementById('btnCreateNewProfile');
+  if (btnCreateNewProfile) {
+    btnCreateNewProfile.addEventListener('click', () => {
+      const newHandle = prompt('Digite o @nome do novo usuário (ex: meuoutroprojeto):');
+      if (newHandle && newHandle.trim() !== '') {
+        const cleanH = newHandle.replace(/^@/, '').toLowerCase().trim();
+        appState = JSON.parse(JSON.stringify(CLEAN_INITIAL_DATA));
+        appState.profile.handle = cleanH;
+        appState.profile.name = cleanH;
+        saveState();
+        populateAdminFields();
+        renderAdminLinksList();
+        renderPublicView();
+        showToast(`Novo perfil @${cleanH} criado e pronto para editar!`);
+      }
+    });
+  }
+
+  // 11. Backup & Demonstração
+  const exportDataBtn = document.getElementById('exportDataBtn');
+  if (exportDataBtn) exportDataBtn.addEventListener('click', exportBackupJson);
+
+  const importFileInput = document.getElementById('importFileInput');
+  if (importFileInput) importFileInput.addEventListener('change', importBackupJson);
+
+  const resetDemoBtn = document.getElementById('resetDemoBtn');
+  if (resetDemoBtn) {
+    resetDemoBtn.addEventListener('click', () => {
+      if (confirm('Deseja carregar a demonstração com exemplos pré-configurados de links, redes e foto?')) {
+        appState = JSON.parse(JSON.stringify(DEMO_DATA));
+        saveState();
+        populateAdminFields();
+        renderAdminLinksList();
+        renderPublicView();
+        showToast('Demonstração carregada com sucesso!');
+      }
+    });
+  }
+
+  // 12. Modal de Compartilhar
   const closeShareModalBtn = document.getElementById('closeShareModalBtn');
   if (closeShareModalBtn) closeShareModalBtn.addEventListener('click', closeShareModal);
 
@@ -1121,15 +1518,13 @@ function importBackupJson(e) {
       }
 
       appState = {
-        profile: { ...DEFAULT_DATA.profile, ...(importedData.profile || {}) },
-        socials: { ...DEFAULT_DATA.socials, ...(importedData.socials || {}) },
-        settings: { ...DEFAULT_DATA.settings, ...(importedData.settings || {}) },
-        links: Array.isArray(importedData.links) ? importedData.links : DEFAULT_DATA.links
+        profile: { ...CLEAN_INITIAL_DATA.profile, ...(importedData.profile || {}) },
+        socials: { ...CLEAN_INITIAL_DATA.socials, ...(importedData.socials || {}) },
+        settings: { ...CLEAN_INITIAL_DATA.settings, ...(importedData.settings || {}) },
+        links: Array.isArray(importedData.links) ? importedData.links : []
       };
 
       saveState();
-      applyTheme(appState.settings.theme);
-      applyButtonShape(appState.settings.buttonShape);
       populateAdminFields();
       renderAdminLinksList();
       renderPublicView();

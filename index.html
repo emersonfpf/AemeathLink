@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Meu Hub de Links | LinkTree</title>
+  <title>Meu Hub de Links | LinkTree Pro</title>
   <meta name="description" content="Centralize seus links, redes sociais e conteúdos em uma página moderna, rápida e responsiva.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220%22%22 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌳</text></svg>">
 
@@ -19,8 +19,12 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <!-- Efeitos de Fundo Dinâmicos -->
-  <div class="background-decorations" aria-hidden="true">
+  <!-- Camada de Wallpaper Personalizado (Plano de Fundo com Blur e Overlay) -->
+  <div id="wallpaperLayer" class="wallpaper-layer" aria-hidden="true"></div>
+  <div id="wallpaperOverlay" class="wallpaper-overlay" aria-hidden="true"></div>
+
+  <!-- Efeitos de Fundo Dinâmicos Padrão -->
+  <div class="background-decorations" id="defaultBlobs" aria-hidden="true">
     <div class="blob blob-1"></div>
     <div class="blob blob-2"></div>
     <div class="blob blob-3"></div>
@@ -28,6 +32,10 @@
 
   <!-- Barra Superior de Controles Rápidos -->
   <header class="top-nav">
+    <div class="nav-account-info" id="navAccountInfo">
+      <span class="user-pill"><i data-lucide="user"></i> <span id="currentAccountLabel">Minha Conta</span></span>
+    </div>
+
     <div class="nav-actions">
       <!-- Seletor Rápido de Temas -->
       <button id="quickThemeBtn" class="icon-btn" title="Alternar Tema Rápido" aria-label="Alternar Tema">
@@ -42,7 +50,7 @@
       <!-- Botão Modo Admin / Edição -->
       <button id="openAdminBtn" class="btn-admin-trigger" title="Gerenciar Links e Perfil">
         <i data-lucide="sliders"></i>
-        <span>Editar Página</span>
+        <span>Painel de Gerenciar</span>
       </button>
     </div>
   </header>
@@ -58,18 +66,18 @@
             <img id="profileAvatar" src="" alt="Foto de perfil" class="avatar-img" onerror="this.style.display='none'; document.getElementById('avatarFallback').style.display='flex';">
             <div id="avatarFallback" class="avatar-fallback"></div>
           </div>
-          <span class="status-indicator" title="Disponível para novos projetos" aria-label="Status Online"></span>
+          <span class="status-indicator" id="profileStatusIndicator" title="Online" aria-label="Status Online"></span>
         </div>
 
         <div class="profile-meta">
           <div class="profile-name-row">
-            <h1 id="profileName" class="profile-name">Nome do Usuário</h1>
-            <span id="verifiedBadge" class="verified-badge" title="Verificado" aria-label="Perfil Verificado">
+            <h1 id="profileName" class="profile-name">Seu Nome Aqui</h1>
+            <span id="verifiedBadge" class="verified-badge" title="Verificado" aria-label="Perfil Verificado" style="display: none;">
               <i data-lucide="check-circle-2"></i>
             </span>
           </div>
-          <p id="profileHandle" class="profile-handle">@seuperfil</p>
-          <p id="profileBio" class="profile-bio">Criador de conteúdo, desenvolvedor e apaixonado por tecnologia. Bem-vindo(a) ao meu cantinho na web!</p>
+          <p id="profileHandle" class="profile-handle">@seulink</p>
+          <p id="profileBio" class="profile-bio">Adicione sua biografia e apresentação aqui.</p>
         </div>
 
         <!-- Linha de Redes Sociais Rápidas -->
@@ -83,10 +91,13 @@
         </div>
 
         <!-- Mensagem de Lista Vazia -->
-        <div id="emptyLinksState" class="empty-state" style="display: none;">
-          <div class="empty-icon"><i data-lucide="link"></i></div>
-          <h3>Nenhum link publicado ainda</h3>
-          <p>Clique no botão <strong>"Editar Página"</strong> acima para adicionar seus primeiros links!</p>
+        <div id="emptyLinksState" class="empty-state">
+          <div class="empty-icon"><i data-lucide="sparkles"></i></div>
+          <h3>Página Pronta para Personalizar!</h3>
+          <p>Você está iniciando com sua página limpa. Adicione seus links, foto e redes no <strong>Painel de Gerenciar</strong>.</p>
+          <button class="btn btn-primary" onclick="openAdminModal('tab-links')" style="margin-top: 14px;">
+            <i data-lucide="plus"></i> Adicionar Meu Primeiro Link
+          </button>
         </div>
       </section>
 
@@ -94,9 +105,9 @@
       <footer class="tree-footer">
         <button id="copyUrlFooterBtn" class="btn-copy-url">
           <i data-lucide="copy"></i>
-          <span>Copiar link do meu perfil</span>
+          <span>Copiar link da minha página</span>
         </button>
-        <p class="branding">Criado com <span>♥</span> no <strong>LinkTree Pro</strong></p>
+        <p class="branding">Criado no <strong>LinkTree Pro</strong></p>
       </footer>
     </main>
   </div>
@@ -111,12 +122,17 @@
           <div class="modal-title-icon"><i data-lucide="settings-2"></i></div>
           <div>
             <h2 id="adminTitle">Painel de Gerenciamento</h2>
-            <p class="modal-subtitle">Adicione, edite links e personalize todo o visual</p>
+            <p class="modal-subtitle">Adicione links, escolha plataformas e customize seu wallpaper</p>
           </div>
         </div>
-        <button class="modal-close-btn" id="closeAdminBtn" aria-label="Fechar painel">
-          <i data-lucide="x"></i>
-        </button>
+        <div class="modal-header-actions">
+          <button class="btn btn-secondary btn-sm" id="btnPreviewPublic" title="Visualizar página pública">
+            <i data-lucide="eye"></i> <span>Ver Página</span>
+          </button>
+          <button class="modal-close-btn" id="closeAdminBtn" aria-label="Fechar painel">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
       </div>
 
       <!-- Abas de Navegação do Painel -->
@@ -135,7 +151,11 @@
         </button>
         <button class="tab-btn" data-tab="tab-theme" role="tab" aria-selected="false">
           <i data-lucide="sparkles"></i>
-          <span>Temas & Estilo</span>
+          <span>Temas & Wallpaper</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-account" role="tab" aria-selected="false">
+          <i data-lucide="user-check"></i>
+          <span>Conta & Link Único</span>
         </button>
         <button class="tab-btn" data-tab="tab-backup" role="tab" aria-selected="false">
           <i data-lucide="database"></i>
@@ -187,12 +207,12 @@
 
             <div class="form-group">
               <label for="inputName">Nome Exibido</label>
-              <input type="text" id="inputName" class="input-field" required placeholder="Ex.: Emerson Silva">
+              <input type="text" id="inputName" class="input-field" placeholder="Ex.: Emerson Silva">
             </div>
 
             <div class="form-group">
-              <label for="inputHandle">@ Usuário</label>
-              <input type="text" id="inputHandle" class="input-field" required placeholder="Ex.: emersonsilva">
+              <label for="inputHandle">@ Nome de Usuário (Link Próprio)</label>
+              <input type="text" id="inputHandle" class="input-field" placeholder="Ex.: emersonsilva">
             </div>
 
             <div class="form-group full-width">
@@ -270,80 +290,154 @@
           </form>
         </div>
 
-        <!-- ABA 4: TEMAS & ESTILO -->
+        <!-- ABA 4: TEMAS & WALLPAPER PERSONALIZADO -->
         <div id="tab-theme" class="tab-panel" role="tabpanel">
           <div class="theme-selection-wrap">
-            <h3>Escolha o Tema Visual</h3>
-            <p class="tab-desc">Selecione o estilo visual que mais combina com sua marca pessoal:</p>
-
-            <div class="themes-grid" id="themesGrid">
-              <!-- Cards de Temas gerados dinamicamente ou estáticos -->
-              <div class="theme-card" data-theme-name="dark-modern">
-                <div class="theme-preview-box preview-dark-modern">
-                  <div class="preview-avatar"></div>
-                  <div class="preview-line"></div>
-                  <div class="preview-btn"></div>
-                  <div class="preview-btn"></div>
-                </div>
-                <div class="theme-info">
-                  <strong>Escuro Moderno</strong>
-                  <span>Tons de grafite, vidro fosco e azul neon</span>
+            
+            <!-- SEÇÃO DE WALLPAPER -->
+            <div class="wallpaper-config-box">
+              <div class="section-title-wrap">
+                <div class="badge-icon"><i data-lucide="image"></i></div>
+                <div>
+                  <h4>Plano de Fundo & Wallpaper Personalizado</h4>
+                  <p class="tab-desc">Escolha uma imagem de fundo, faça upload do seu computador ou use nossos presets.</p>
                 </div>
               </div>
 
-              <div class="theme-card" data-theme-name="light-minimal">
-                <div class="theme-preview-box preview-light-minimal">
-                  <div class="preview-avatar"></div>
-                  <div class="preview-line"></div>
-                  <div class="preview-btn"></div>
-                  <div class="preview-btn"></div>
+              <!-- Presets de Wallpaper -->
+              <div class="wallpaper-presets-grid" id="wallpaperPresetsGrid">
+                <button type="button" class="wp-preset-card active" data-wp="none">
+                  <div class="wp-thumb wp-thumb-none"></div>
+                  <span>Original do Tema</span>
+                </button>
+                <button type="button" class="wp-preset-card" data-wp="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80">
+                  <div class="wp-thumb" style="background-image: url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=200&q=80');"></div>
+                  <span>Dark Waves</span>
+                </button>
+                <button type="button" class="wp-preset-card" data-wp="https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=1200&q=80">
+                  <div class="wp-thumb" style="background-image: url('https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=200&q=80');"></div>
+                  <span>Cyber Neon</span>
+                </button>
+                <button type="button" class="wp-preset-card" data-wp="https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1200&q=80">
+                  <div class="wp-thumb" style="background-image: url('https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=200&q=80');"></div>
+                  <span>Aurora Cósmica</span>
+                </button>
+                <button type="button" class="wp-preset-card" data-wp="https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=1200&q=80">
+                  <div class="wp-thumb" style="background-image: url('https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=200&q=80');"></div>
+                  <span>Floresta Suave</span>
+                </button>
+              </div>
+
+              <!-- Upload e URL de Wallpaper -->
+              <div class="wallpaper-inputs-row">
+                <div class="form-group flex-1">
+                  <label for="inputWallpaperUrl"><i data-lucide="link"></i> URL da Imagem de Fundo</label>
+                  <input type="url" id="inputWallpaperUrl" class="input-field" placeholder="https://exemplo.com/foto.jpg">
                 </div>
-                <div class="theme-info">
-                  <strong>Claro Minimalista</strong>
-                  <span>Fundo limpo, preto e branco com alto contraste</span>
+                <div class="form-group">
+                  <label><i data-lucide="upload"></i> Upload do PC</label>
+                  <label class="btn btn-secondary file-upload-btn">
+                    <i data-lucide="image-plus"></i> Escolher Arquivo
+                    <input type="file" id="inputWallpaperFile" accept="image/*" style="display: none;">
+                  </label>
                 </div>
               </div>
 
-              <div class="theme-card" data-theme-name="vibrant-gradient">
-                <div class="theme-preview-box preview-vibrant-gradient">
-                  <div class="preview-avatar"></div>
-                  <div class="preview-line"></div>
-                  <div class="preview-btn"></div>
-                  <div class="preview-btn"></div>
+              <!-- Sliders de Ajuste do Wallpaper: Blur e Overlay -->
+              <div class="wallpaper-sliders-grid">
+                <div class="slider-control-group">
+                  <div class="slider-label-row">
+                    <span><i data-lucide="eye-off"></i> Desfoque do Fundo (Blur)</span>
+                    <strong id="blurValueLabel">0px</strong>
+                  </div>
+                  <input type="range" id="wallpaperBlurSlider" min="0" max="25" value="0" class="range-slider">
                 </div>
-                <div class="theme-info">
-                  <strong>Gradiente Vibrante</strong>
-                  <span>Sunset cósmico, rosa, violeta e dourado</span>
+
+                <div class="slider-control-group">
+                  <div class="slider-label-row">
+                    <span><i data-lucide="sun-medium"></i> Escurecer / Contraste (Overlay)</span>
+                    <strong id="overlayValueLabel">40%</strong>
+                  </div>
+                  <input type="range" id="wallpaperOverlaySlider" min="0" max="90" value="40" class="range-slider">
                 </div>
               </div>
 
-              <div class="theme-card" data-theme-name="neon-cyber">
-                <div class="theme-preview-box preview-neon-cyber">
-                  <div class="preview-avatar"></div>
-                  <div class="preview-line"></div>
-                  <div class="preview-btn"></div>
-                  <div class="preview-btn"></div>
-                </div>
-                <div class="theme-info">
-                  <strong>Neon Cyberpunk</strong>
-                  <span>Fundo preto com contornos esmeralda e ciano brilhantes</span>
-                </div>
+              <div class="wallpaper-actions">
+                <button type="button" id="btnResetWallpaper" class="btn btn-secondary btn-sm">
+                  <i data-lucide="rotate-ccw"></i> Restaurar Fundo Original do Tema
+                </button>
               </div>
+            </div>
 
-              <div class="theme-card" data-theme-name="pastel-luxury">
-                <div class="theme-preview-box preview-pastel-luxury">
-                  <div class="preview-avatar"></div>
-                  <div class="preview-line"></div>
-                  <div class="preview-btn"></div>
-                  <div class="preview-btn"></div>
+            <!-- SELEÇÃO DE TEMA BASE -->
+            <div class="theme-picker-section">
+              <h4>Temas de Cores Base</h4>
+              <p class="tab-desc">Selecione o esquema de cores dos botões e tipografia:</p>
+
+              <div class="themes-grid" id="themesGrid">
+                <div class="theme-card" data-theme-name="dark-modern">
+                  <div class="theme-preview-box preview-dark-modern">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Escuro Moderno</strong>
+                    <span>Grafite, vidro e azul neon</span>
+                  </div>
                 </div>
-                <div class="theme-info">
-                  <strong>Pastel & Elegância</strong>
-                  <span>Tons lavanda e champanhe suaves e sofisticados</span>
+
+                <div class="theme-card" data-theme-name="light-minimal">
+                  <div class="theme-preview-box preview-light-minimal">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Claro Minimalista</strong>
+                    <span>Fundo limpo e alto contraste</span>
+                  </div>
+                </div>
+
+                <div class="theme-card" data-theme-name="vibrant-gradient">
+                  <div class="theme-preview-box preview-vibrant-gradient">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Gradiente Vibrante</strong>
+                    <span>Rosa, violeta e dourado</span>
+                  </div>
+                </div>
+
+                <div class="theme-card" data-theme-name="neon-cyber">
+                  <div class="theme-preview-box preview-neon-cyber">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Neon Cyberpunk</strong>
+                    <span>Contornos esmeralda brilhantes</span>
+                  </div>
+                </div>
+
+                <div class="theme-card" data-theme-name="pastel-luxury">
+                  <div class="theme-preview-box preview-pastel-luxury">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Pastel & Elegância</strong>
+                    <span>Lavanda e champanhe suaves</span>
+                  </div>
                 </div>
               </div>
             </div>
 
+            <!-- FORMATO DOS BOTÕES -->
             <div class="button-shape-selector">
               <h4>Estilo dos Botões de Link</h4>
               <div class="shape-options">
@@ -352,20 +446,87 @@
                 <button class="shape-btn" data-shape="square">Quadrado Moderno</button>
               </div>
             </div>
+
           </div>
         </div>
 
-        <!-- ABA 5: BACKUP E DADOS -->
+        <!-- ABA 5: SISTEMA DE CONTAS & LINK ÚNICO -->
+        <div id="tab-account" class="tab-panel" role="tabpanel">
+          <div class="account-panel-wrap">
+            <div class="account-card-highlight">
+              <div class="account-badge-header">
+                <i data-lucide="link"></i>
+                <span>Seu Link Público Exclusivo</span>
+              </div>
+              <div class="account-url-display">
+                <span class="url-prefix" id="accountUrlDomain">https://seusite.com/</span>
+                <strong class="url-handle" id="accountUrlHandle">@usuario</strong>
+              </div>
+              <p class="account-url-desc">Este é o endereço que seus seguidores e visitantes usarão para acessar sua página.</p>
+              <div class="account-url-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="btnCopyAccountUrl">
+                  <i data-lucide="copy"></i> Copiar Meu Link
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnTestAccountUrl">
+                  <i data-lucide="external-link"></i> Abrir Link em Nova Aba
+                </button>
+              </div>
+            </div>
+
+            <!-- Arquitetura do Sistema de Contas -->
+            <div class="auth-system-box">
+              <h4><i data-lucide="shield-check"></i> Como funciona o Sistema de Contas</h4>
+              <p class="tab-desc">Para cada pessoa ter o seu próprio link e gerenciar seus conteúdos com segurança na nuvem, você pode integrar um backend leve:</p>
+              
+              <div class="backend-options-grid">
+                <div class="backend-card recommended">
+                  <span class="rec-badge">Recomendado & Gratuito</span>
+                  <h5><i data-lucide="database"></i> Supabase (PostgreSQL + Auth)</h5>
+                  <ul>
+                    <li>✓ Autenticação pronta (Email/Senha, Google, GitHub).</li>
+                    <li>✓ Banco de dados relacional com salvamento instantâneo.</li>
+                    <li>✓ Cada conta ganha uma URL única: <code>/@username</code>.</li>
+                    <li>✓ Grátis para até 50.000 usuários ativos por mês.</li>
+                  </ul>
+                </div>
+
+                <div class="backend-card">
+                  <h5><i data-lucide="server"></i> Backend Node.js / Next.js / Express</h5>
+                  <ul>
+                    <li>✓ Roteamento dinâmico: <code>seusite.com/:username</code>.</li>
+                    <li>✓ Banco SQLite ou PostgreSQL próprio.</li>
+                    <li>✓ Total controle da infraestrutura e regras de negócio.</li>
+                  </ul>
+                </div>
+              </div>
+
+              <!-- Simulação de Troca de Perfil Local (Multi-contas no Navegador) -->
+              <div class="local-accounts-manager">
+                <h5>Perfis Salvos neste Navegador:</h5>
+                <div class="local-users-row">
+                  <select id="selectSavedProfiles" class="input-field select-profiles">
+                    <option value="current">Perfil Ativo</option>
+                  </select>
+                  <button type="button" class="btn btn-secondary" id="btnCreateNewProfile">
+                    <i data-lucide="user-plus"></i> Novo Perfil
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ABA 6: BACKUP E DADOS -->
         <div id="tab-backup" class="tab-panel" role="tabpanel">
           <div class="backup-section">
             <h3>Exportar e Importar Configurações</h3>
-            <p class="tab-desc">Todos os seus dados são salvos localmente no navegador. Faça um backup em arquivo JSON para garantir que não perderá suas configurações ao trocar de dispositivo.</p>
+            <p class="tab-desc">Todos os seus dados são salvos localmente. Faça um backup em arquivo JSON para garantir que não perderá suas configurações.</p>
 
             <div class="backup-cards-grid">
               <div class="backup-card">
                 <div class="backup-icon"><i data-lucide="download"></i></div>
                 <h4>Exportar Backup</h4>
-                <p>Baixe um arquivo <code>.json</code> contendo todo o seu perfil, links e tema.</p>
+                <p>Baixe um arquivo <code>.json</code> contendo todo o seu perfil, links, tema e wallpaper.</p>
                 <button id="exportDataBtn" class="btn btn-secondary full-width">
                   <i data-lucide="file-down"></i> Baixar Arquivo JSON
                 </button>
@@ -384,11 +545,11 @@
 
             <div class="danger-zone">
               <div class="danger-info">
-                <h4>Restaurar Padrões de Exemplo</h4>
-                <p>Deseja recarregar os dados de exemplo pré-configurados? Suas edições atuais serão substituídas.</p>
+                <h4>Carregar Dados de Exemplo</h4>
+                <p>Quer ver uma demonstração pré-preenchida com fotos, links e redes prontas?</p>
               </div>
-              <button id="resetDemoBtn" class="btn btn-danger">
-                <i data-lucide="rotate-ccw"></i> Restaurar Exemplo
+              <button id="resetDemoBtn" class="btn btn-secondary">
+                <i data-lucide="sparkles"></i> Carregar Demonstração
               </button>
             </div>
           </div>
@@ -416,38 +577,49 @@
       <form id="linkForm" class="modal-body form-grid">
         <input type="hidden" id="editLinkId">
 
+        <!-- Campo URL com autodetecção inteligente -->
         <div class="form-group full-width">
-          <label for="linkInputTitle">Título do Link *</label>
-          <input type="text" id="linkInputTitle" class="input-field" required placeholder="Ex.: Meu Portfólio de Projetos">
+          <label for="linkInputUrl">Endereço Web (URL) *</label>
+          <input type="url" id="linkInputUrl" class="input-field" required placeholder="https://youtube.com/@seucanal, instagram, etc.">
+          <!-- Badge de detecção automática -->
+          <div id="platformDetectBadge" class="platform-detect-badge" style="display: none;">
+            <span class="badge-icon" id="detectBadgeIcon"></span>
+            <span id="detectBadgeText">Plataforma detectada!</span>
+          </div>
         </div>
 
         <div class="form-group full-width">
-          <label for="linkInputUrl">Endereço Web (URL) *</label>
-          <input type="url" id="linkInputUrl" class="input-field" required placeholder="https://seusite.com.br">
+          <label for="linkInputTitle">Título do Link *</label>
+          <input type="text" id="linkInputTitle" class="input-field" required placeholder="Ex.: Meu Canal no YouTube">
         </div>
 
         <div class="form-group full-width">
           <label for="linkInputSubtitle">Subtítulo / Descrição Rápida (Opcional)</label>
-          <input type="text" id="linkInputSubtitle" class="input-field" placeholder="Ex.: Conheça meus principais trabalhos recentes">
+          <input type="text" id="linkInputSubtitle" class="input-field" placeholder="Ex.: Assista meus tutoriais semanais">
         </div>
 
-        <div class="form-group">
-          <label for="linkInputIcon">Ícone ou Emoji</label>
-          <div class="emoji-selector-row">
-            <input type="text" id="linkInputIcon" class="input-field" placeholder="Ex.: 🚀 ou github, youtube, star" maxlength="30">
+        <!-- Seletor Rápido de SVGs de Plataformas -->
+        <div class="form-group full-width">
+          <label>Ícone / Plataforma</label>
+          <p class="helper-text">Clique em uma plataforma abaixo para definir o SVG oficial ou digite um emoji:</p>
+          
+          <div class="platform-svg-picker" id="platformSvgPicker">
+            <!-- Gerado dinamicamente a partir de PLATFORM_ICONS -->
+          </div>
+
+          <div class="manual-icon-row" style="margin-top: 8px;">
+            <input type="text" id="linkInputIcon" class="input-field" placeholder="Ou digite um emoji (ex.: ⭐, 🚀)" maxlength="30">
             <div class="emoji-presets">
               <button type="button" class="preset-emoji" data-emoji="⭐">⭐</button>
               <button type="button" class="preset-emoji" data-emoji="🚀">🚀</button>
               <button type="button" class="preset-emoji" data-emoji="💼">💼</button>
               <button type="button" class="preset-emoji" data-emoji="📚">📚</button>
-              <button type="button" class="preset-emoji" data-emoji="🎥">🎥</button>
-              <button type="button" class="preset-emoji" data-emoji="🛒">🛒</button>
+              <button type="button" class="preset-emoji" data-emoji="🔥">🔥</button>
             </div>
           </div>
-          <small class="helper-text">Insira um emoji ou nome de ícone do Lucide (ex: flame, code, book, globe).</small>
         </div>
 
-        <div class="form-group">
+        <div class="form-group full-width">
           <label for="linkInputCategory">Categoria / Grupo (Opcional)</label>
           <input type="text" id="linkInputCategory" class="input-field" placeholder="Ex.: Projetos, Cursos, Contato">
         </div>
@@ -533,7 +705,8 @@
   <!-- Container de Notificações Toast Flutuantes -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <!-- Script Principal da Aplicação -->
+  <!-- Scripts: Ícones de Plataforma e Aplicação Principal -->
+  <script src="js/platform-icons.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
