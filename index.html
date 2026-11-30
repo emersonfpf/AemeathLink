@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark-modern">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meu Hub de Links | LinkTree</title>
+  <meta name="description" content="Centralize seus links, redes sociais e conteúdos em uma página moderna, rápida e responsiva.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220%22%22 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌳</text></svg>">
+
+  <!-- Google Fonts: Inter e Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- CSS Customizado -->
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Efeitos de Fundo Dinâmicos -->
+  <div class="background-decorations" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+  </div>
+
+  <!-- Barra Superior de Controles Rápidos -->
+  <header class="top-nav">
+    <div class="nav-actions">
+      <!-- Seletor Rápido de Temas -->
+      <button id="quickThemeBtn" class="icon-btn" title="Alternar Tema Rápido" aria-label="Alternar Tema">
+        <i data-lucide="palette"></i>
+      </button>
+
+      <!-- Botão de Compartilhar / Copiar Link -->
+      <button id="sharePageBtn" class="icon-btn" title="Compartilhar Página" aria-label="Compartilhar Página">
+        <i data-lucide="share-2"></i>
+      </button>
+
+      <!-- Botão Modo Admin / Edição -->
+      <button id="openAdminBtn" class="btn-admin-trigger" title="Gerenciar Links e Perfil">
+        <i data-lucide="sliders"></i>
+        <span>Editar Página</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Container Principal Estilo Mobile-First -->
+  <div class="page-wrapper">
+    <main class="linktree-card" id="publicView">
+      
+      <!-- Cabeçalho do Perfil -->
+      <section class="profile-header">
+        <div class="avatar-wrapper">
+          <div class="avatar-ring">
+            <img id="profileAvatar" src="" alt="Foto de perfil" class="avatar-img" onerror="this.style.display='none'; document.getElementById('avatarFallback').style.display='flex';">
+            <div id="avatarFallback" class="avatar-fallback"></div>
+          </div>
+          <span class="status-indicator" title="Disponível para novos projetos" aria-label="Status Online"></span>
+        </div>
+
+        <div class="profile-meta">
+          <div class="profile-name-row">
+            <h1 id="profileName" class="profile-name">Nome do Usuário</h1>
+            <span id="verifiedBadge" class="verified-badge" title="Verificado" aria-label="Perfil Verificado">
+              <i data-lucide="check-circle-2"></i>
+            </span>
+          </div>
+          <p id="profileHandle" class="profile-handle">@seuperfil</p>
+          <p id="profileBio" class="profile-bio">Criador de conteúdo, desenvolvedor e apaixonado por tecnologia. Bem-vindo(a) ao meu cantinho na web!</p>
+        </div>
+
+        <!-- Linha de Redes Sociais Rápidas -->
+        <nav class="social-links-bar" id="socialLinksBar" aria-label="Redes Sociais"></nav>
+      </section>
+
+      <!-- Lista Dinâmica de Links -->
+      <section class="links-section" aria-label="Lista de Links">
+        <div id="linksList" class="links-list">
+          <!-- Os links serão gerados dinamicamente via JS -->
+        </div>
+
+        <!-- Mensagem de Lista Vazia -->
+        <div id="emptyLinksState" class="empty-state" style="display: none;">
+          <div class="empty-icon"><i data-lucide="link"></i></div>
+          <h3>Nenhum link publicado ainda</h3>
+          <p>Clique no botão <strong>"Editar Página"</strong> acima para adicionar seus primeiros links!</p>
+        </div>
+      </section>
+
+      <!-- Rodapé do Cartão -->
+      <footer class="tree-footer">
+        <button id="copyUrlFooterBtn" class="btn-copy-url">
+          <i data-lucide="copy"></i>
+          <span>Copiar link do meu perfil</span>
+        </button>
+        <p class="branding">Criado com <span>♥</span> no <strong>LinkTree Pro</strong></p>
+      </footer>
+    </main>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- MODAL DE ADMINISTRAÇÃO E GERENCIAMENTO GERAL   -->
+  <!-- ============================================== -->
+  <div id="adminModal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-labelledby="adminTitle">
+    <div class="modal-dialog modal-dialog-admin">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-title-icon"><i data-lucide="settings-2"></i></div>
+          <div>
+            <h2 id="adminTitle">Painel de Gerenciamento</h2>
+            <p class="modal-subtitle">Adicione, edite links e personalize todo o visual</p>
+          </div>
+        </div>
+        <button class="modal-close-btn" id="closeAdminBtn" aria-label="Fechar painel">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <!-- Abas de Navegação do Painel -->
+      <nav class="admin-tabs" role="tablist">
+        <button class="tab-btn active" data-tab="tab-links" role="tab" aria-selected="true">
+          <i data-lucide="list"></i>
+          <span>Links (<span id="linksCountBadge">0</span>)</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-profile" role="tab" aria-selected="false">
+          <i data-lucide="user"></i>
+          <span>Perfil</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-socials" role="tab" aria-selected="false">
+          <i data-lucide="globe"></i>
+          <span>Redes</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-theme" role="tab" aria-selected="false">
+          <i data-lucide="sparkles"></i>
+          <span>Temas & Estilo</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-backup" role="tab" aria-selected="false">
+          <i data-lucide="database"></i>
+          <span>Backup & Dados</span>
+        </button>
+      </nav>
+
+      <div class="modal-body admin-body">
+        
+        <!-- ABA 1: GERENCIAR LINKS -->
+        <div id="tab-links" class="tab-panel active" role="tabpanel">
+          <div class="tab-actions-bar">
+            <div>
+              <h3>Seus Links</h3>
+              <p class="tab-desc">Arraste para reordenar ou use as setas. Ative ou desative conforme necessário.</p>
+            </div>
+            <button id="addNewLinkBtn" class="btn btn-primary">
+              <i data-lucide="plus"></i>
+              <span>Novo Link</span>
+            </button>
+          </div>
+
+          <div id="adminLinksContainer" class="admin-links-list">
+            <!-- Gerado via JavaScript -->
+          </div>
+        </div>
+
+        <!-- ABA 2: EDITAR PERFIL -->
+        <div id="tab-profile" class="tab-panel" role="tabpanel">
+          <form id="profileForm" class="form-grid">
+            <div class="form-group full-width">
+              <label>Foto de Perfil</label>
+              <div class="avatar-edit-row">
+                <div class="avatar-preview-box">
+                  <img id="avatarPreviewImg" src="" alt="Prévia" onerror="this.style.display='none'">
+                  <span id="avatarPreviewFallback" class="avatar-fallback"></span>
+                </div>
+                <div class="avatar-inputs">
+                  <input type="url" id="inputAvatarUrl" class="input-field" placeholder="Cole a URL da imagem (https://...)">
+                  <div class="upload-or-divider">ou faça upload do seu computador:</div>
+                  <label class="btn btn-secondary file-upload-btn">
+                    <i data-lucide="upload"></i>
+                    <span>Escolher arquivo local</span>
+                    <input type="file" id="inputAvatarFile" accept="image/*" style="display: none;">
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="inputName">Nome Exibido</label>
+              <input type="text" id="inputName" class="input-field" required placeholder="Ex.: Emerson Silva">
+            </div>
+
+            <div class="form-group">
+              <label for="inputHandle">@ Usuário</label>
+              <input type="text" id="inputHandle" class="input-field" required placeholder="Ex.: emersonsilva">
+            </div>
+
+            <div class="form-group full-width">
+              <label for="inputBio">Biografia Curta (Bio)</label>
+              <textarea id="inputBio" class="input-field" rows="3" maxlength="200" placeholder="Escreva uma frase de impacto ou descrição do que você faz..."></textarea>
+              <span class="char-count"><span id="bioCharCount">0</span>/200</span>
+            </div>
+
+            <div class="form-group full-width checkbox-row">
+              <label class="switch-control">
+                <input type="checkbox" id="inputVerified">
+                <span class="slider"></span>
+              </label>
+              <span class="switch-label">Exibir selo de perfil verificado</span>
+            </div>
+
+            <div class="form-group full-width">
+              <button type="submit" class="btn btn-primary full-width">
+                <i data-lucide="check"></i> Salvar Informações do Perfil
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- ABA 3: REDES SOCIAIS -->
+        <div id="tab-socials" class="tab-panel" role="tabpanel">
+          <p class="tab-desc">Preencha os links das suas redes sociais. Apenas as redes preenchidas aparecerão na sua página principal.</p>
+          
+          <form id="socialsForm" class="form-grid socials-grid">
+            <div class="form-group">
+              <label><i data-lucide="instagram"></i> Instagram</label>
+              <input type="url" id="socialInstagram" class="input-field" placeholder="https://instagram.com/seuperfil">
+            </div>
+
+            <div class="form-group">
+              <label><i data-lucide="phone"></i> WhatsApp</label>
+              <input type="text" id="socialWhatsApp" class="input-field" placeholder="https://wa.me/5511999999999 ou seu número">
+            </div>
+
+            <div class="form-group">
+              <label><i data-lucide="linkedin"></i> LinkedIn</label>
+              <input type="url" id="socialLinkedIn" class="input-field" placeholder="https://linkedin.com/in/seuperfil">
+            </div>
+
+            <div class="form-group">
+              <label><i data-lucide="github"></i> GitHub</label>
+              <input type="url" id="socialGitHub" class="input-field" placeholder="https://github.com/seuperfil">
+            </div>
+
+            <div class="form-group">
+              <label><i data-lucide="youtube"></i> YouTube</label>
+              <input type="url" id="socialYouTube" class="input-field" placeholder="https://youtube.com/@seucanal">
+            </div>
+
+            <div class="form-group">
+              <label><i data-lucide="twitter"></i> X / Twitter</label>
+              <input type="url" id="socialTwitter" class="input-field" placeholder="https://x.com/seuperfil">
+            </div>
+
+            <div class="form-group">
+              <label><i data-lucide="music"></i> TikTok</label>
+              <input type="url" id="socialTikTok" class="input-field" placeholder="https://tiktok.com/@seuperfil">
+            </div>
+
+            <div class="form-group">
+              <label><i data-lucide="mail"></i> E-mail de Contato</label>
+              <input type="email" id="socialEmail" class="input-field" placeholder="contato@seudominio.com">
+            </div>
+
+            <div class="form-group full-width">
+              <button type="submit" class="btn btn-primary full-width">
+                <i data-lucide="save"></i> Salvar Redes Sociais
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- ABA 4: TEMAS & ESTILO -->
+        <div id="tab-theme" class="tab-panel" role="tabpanel">
+          <div class="theme-selection-wrap">
+            <h3>Escolha o Tema Visual</h3>
+            <p class="tab-desc">Selecione o estilo visual que mais combina com sua marca pessoal:</p>
+
+            <div class="themes-grid" id="themesGrid">
+              <!-- Cards de Temas gerados dinamicamente ou estáticos -->
+              <div class="theme-card" data-theme-name="dark-modern">
+                <div class="theme-preview-box preview-dark-modern">
+                  <div class="preview-avatar"></div>
+                  <div class="preview-line"></div>
+                  <div class="preview-btn"></div>
+                  <div class="preview-btn"></div>
+                </div>
+                <div class="theme-info">
+                  <strong>Escuro Moderno</strong>
+                  <span>Tons de grafite, vidro fosco e azul neon</span>
+                </div>
+              </div>
+
+              <div class="theme-card" data-theme-name="light-minimal">
+                <div class="theme-preview-box preview-light-minimal">
+                  <div class="preview-avatar"></div>
+                  <div class="preview-line"></div>
+                  <div class="preview-btn"></div>
+                  <div class="preview-btn"></div>
+                </div>
+                <div class="theme-info">
+                  <strong>Claro Minimalista</strong>
+                  <span>Fundo limpo, preto e branco com alto contraste</span>
+                </div>
+              </div>
+
+              <div class="theme-card" data-theme-name="vibrant-gradient">
+                <div class="theme-preview-box preview-vibrant-gradient">
+                  <div class="preview-avatar"></div>
+                  <div class="preview-line"></div>
+                  <div class="preview-btn"></div>
+                  <div class="preview-btn"></div>
+                </div>
+                <div class="theme-info">
+                  <strong>Gradiente Vibrante</strong>
+                  <span>Sunset cósmico, rosa, violeta e dourado</span>
+                </div>
+              </div>
+
+              <div class="theme-card" data-theme-name="neon-cyber">
+                <div class="theme-preview-box preview-neon-cyber">
+                  <div class="preview-avatar"></div>
+                  <div class="preview-line"></div>
+                  <div class="preview-btn"></div>
+                  <div class="preview-btn"></div>
+                </div>
+                <div class="theme-info">
+                  <strong>Neon Cyberpunk</strong>
+                  <span>Fundo preto com contornos esmeralda e ciano brilhantes</span>
+                </div>
+              </div>
+
+              <div class="theme-card" data-theme-name="pastel-luxury">
+                <div class="theme-preview-box preview-pastel-luxury">
+                  <div class="preview-avatar"></div>
+                  <div class="preview-line"></div>
+                  <div class="preview-btn"></div>
+                  <div class="preview-btn"></div>
+                </div>
+                <div class="theme-info">
+                  <strong>Pastel & Elegância</strong>
+                  <span>Tons lavanda e champanhe suaves e sofisticados</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="button-shape-selector">
+              <h4>Estilo dos Botões de Link</h4>
+              <div class="shape-options">
+                <button class="shape-btn" data-shape="rounded-pill">Arredondado Total (Pílula)</button>
+                <button class="shape-btn" data-shape="rounded-md">Cantos Suaves (Médio)</button>
+                <button class="shape-btn" data-shape="square">Quadrado Moderno</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ABA 5: BACKUP E DADOS -->
+        <div id="tab-backup" class="tab-panel" role="tabpanel">
+          <div class="backup-section">
+            <h3>Exportar e Importar Configurações</h3>
+            <p class="tab-desc">Todos os seus dados são salvos localmente no navegador. Faça um backup em arquivo JSON para garantir que não perderá suas configurações ao trocar de dispositivo.</p>
+
+            <div class="backup-cards-grid">
+              <div class="backup-card">
+                <div class="backup-icon"><i data-lucide="download"></i></div>
+                <h4>Exportar Backup</h4>
+                <p>Baixe um arquivo <code>.json</code> contendo todo o seu perfil, links e tema.</p>
+                <button id="exportDataBtn" class="btn btn-secondary full-width">
+                  <i data-lucide="file-down"></i> Baixar Arquivo JSON
+                </button>
+              </div>
+
+              <div class="backup-card">
+                <div class="backup-icon"><i data-lucide="upload-cloud"></i></div>
+                <h4>Importar Backup</h4>
+                <p>Restaure dados previamente exportados a partir de um arquivo JSON.</p>
+                <label class="btn btn-secondary full-width file-upload-btn">
+                  <i data-lucide="file-up"></i> Carregar Arquivo JSON
+                  <input type="file" id="importFileInput" accept=".json" style="display: none;">
+                </label>
+              </div>
+            </div>
+
+            <div class="danger-zone">
+              <div class="danger-info">
+                <h4>Restaurar Padrões de Exemplo</h4>
+                <p>Deseja recarregar os dados de exemplo pré-configurados? Suas edições atuais serão substituídas.</p>
+              </div>
+              <button id="resetDemoBtn" class="btn btn-danger">
+                <i data-lucide="rotate-ccw"></i> Restaurar Exemplo
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- MODAL: ADICIONAR / EDITAR LINK INDIVIDUAL      -->
+  <!-- ============================================== -->
+  <div id="linkEditModal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-labelledby="linkModalTitle">
+    <div class="modal-dialog modal-dialog-sm">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-title-icon"><i data-lucide="link-2"></i></div>
+          <h3 id="linkModalTitle">Adicionar Novo Link</h3>
+        </div>
+        <button class="modal-close-btn" id="closeLinkModalBtn" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <form id="linkForm" class="modal-body form-grid">
+        <input type="hidden" id="editLinkId">
+
+        <div class="form-group full-width">
+          <label for="linkInputTitle">Título do Link *</label>
+          <input type="text" id="linkInputTitle" class="input-field" required placeholder="Ex.: Meu Portfólio de Projetos">
+        </div>
+
+        <div class="form-group full-width">
+          <label for="linkInputUrl">Endereço Web (URL) *</label>
+          <input type="url" id="linkInputUrl" class="input-field" required placeholder="https://seusite.com.br">
+        </div>
+
+        <div class="form-group full-width">
+          <label for="linkInputSubtitle">Subtítulo / Descrição Rápida (Opcional)</label>
+          <input type="text" id="linkInputSubtitle" class="input-field" placeholder="Ex.: Conheça meus principais trabalhos recentes">
+        </div>
+
+        <div class="form-group">
+          <label for="linkInputIcon">Ícone ou Emoji</label>
+          <div class="emoji-selector-row">
+            <input type="text" id="linkInputIcon" class="input-field" placeholder="Ex.: 🚀 ou github, youtube, star" maxlength="30">
+            <div class="emoji-presets">
+              <button type="button" class="preset-emoji" data-emoji="⭐">⭐</button>
+              <button type="button" class="preset-emoji" data-emoji="🚀">🚀</button>
+              <button type="button" class="preset-emoji" data-emoji="💼">💼</button>
+              <button type="button" class="preset-emoji" data-emoji="📚">📚</button>
+              <button type="button" class="preset-emoji" data-emoji="🎥">🎥</button>
+              <button type="button" class="preset-emoji" data-emoji="🛒">🛒</button>
+            </div>
+          </div>
+          <small class="helper-text">Insira um emoji ou nome de ícone do Lucide (ex: flame, code, book, globe).</small>
+        </div>
+
+        <div class="form-group">
+          <label for="linkInputCategory">Categoria / Grupo (Opcional)</label>
+          <input type="text" id="linkInputCategory" class="input-field" placeholder="Ex.: Projetos, Cursos, Contato">
+        </div>
+
+        <div class="form-group full-width checkbox-card">
+          <label class="switch-control">
+            <input type="checkbox" id="linkInputHighlight">
+            <span class="slider"></span>
+          </label>
+          <div class="checkbox-details">
+            <strong>Link em Destaque Especial ⭐</strong>
+            <span>Receberá um efeito visual de brilho pulsante e borda destacada para atrair mais cliques.</span>
+          </div>
+        </div>
+
+        <div class="form-group full-width checkbox-card">
+          <label class="switch-control">
+            <input type="checkbox" id="linkInputActive" checked>
+            <span class="slider"></span>
+          </label>
+          <div class="checkbox-details">
+            <strong>Link Ativo</strong>
+            <span>Quando desativado, o link fica oculto para visitantes, mas salvo no seu painel.</span>
+          </div>
+        </div>
+
+        <div class="form-group full-width modal-actions">
+          <button type="button" class="btn btn-secondary" id="cancelLinkModalBtn">Cancelar</button>
+          <button type="submit" class="btn btn-primary">
+            <i data-lucide="check"></i> Salvar Link
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- MODAL: COMPARTILHAR PÁGINA E QR CODE           -->
+  <!-- ============================================== -->
+  <div id="shareModal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-labelledby="shareModalTitle">
+    <div class="modal-dialog modal-dialog-sm">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-title-icon"><i data-lucide="share-2"></i></div>
+          <h3 id="shareModalTitle">Compartilhar meu Perfil</h3>
+        </div>
+        <button class="modal-close-btn" id="closeShareModalBtn" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <div class="modal-body share-modal-body">
+        <div class="qr-code-wrapper">
+          <img id="qrCodeImage" src="" alt="QR Code do Perfil" class="qr-code-img">
+          <p class="qr-caption">Aponte a câmera do celular para abrir instantaneamente</p>
+        </div>
+
+        <div class="copy-box">
+          <input type="text" id="shareUrlInput" class="input-field" readonly>
+          <button id="copyShareUrlBtn" class="btn btn-primary">
+            <i data-lucide="copy"></i> Copiar
+          </button>
+        </div>
+
+        <div class="share-buttons-grid">
+          <a id="shareWhatsAppBtn" target="_blank" rel="noopener noreferrer" class="social-share-btn btn-wa">
+            <i data-lucide="phone"></i> WhatsApp
+          </a>
+          <a id="shareTwitterBtn" target="_blank" rel="noopener noreferrer" class="social-share-btn btn-tw">
+            <i data-lucide="twitter"></i> X / Twitter
+          </a>
+          <a id="shareLinkedInBtn" target="_blank" rel="noopener noreferrer" class="social-share-btn btn-li">
+            <i data-lucide="linkedin"></i> LinkedIn
+          </a>
+          <a id="shareTelegramBtn" target="_blank" rel="noopener noreferrer" class="social-share-btn btn-tg">
+            <i data-lucide="send"></i> Telegram
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Container de Notificações Toast Flutuantes -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Script Principal da Aplicação -->
+  <script src="js/app.js"></script>
+</body>
+</html>
