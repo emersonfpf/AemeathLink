@@ -1,0 +1,438 @@
+/**
+ * AEMEATH LINK — CAMADA DE AUTENTICAÇÃO, BANCO DE DADOS E STORAGE (SUPABASE)
+ */
+
+const AuthDB = (() => {
+  const USERNAME_REGEX = /^[a-z0-9._-]{3,30}$/;
+  const RESERVED_USERNAMES = [
+    'admin', 'api', 'app', 'auth', 'css', 'js', 'assets', 'supabase',
+    'login', 'signup', 'register', 'logout', 'settings', 'dashboard',
+    'index', 'index.html', 'privacy', 'terms', 'support', 'help'
+  ];
+
+  function sanitizeUsername(raw) {
+    return (raw || '')
+      .trim()
+      .replace(/^@+/, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]/g, '');
+  }
+
+  function validateUsername(raw) {
+    const clean = sanitizeUsername(raw);
+    if (!clean || clean.length < 3) {
+      return { valid: false, clean, message: 'O @usuário precisa ter pelo menos 3 caracteres.' };
+    }
+    if (clean.length > 30) {
+      return { valid: false, clean, message: 'O @usuário pode ter no máximo 30 caracteres.' };
+    }
+    if (!USERNAME_REGEX.test(clean)) {
+      return { valid: false, clean, message: 'Use apenas letras minúsculas, números, ponto, _ ou -.' };
+    }
+    if (RESERVED_USERNAMES.includes(clean)) {
+      return { valid: false, clean, message: 'Este nome de usuário é reservado pelo sistema.' };
+    }
+    return { valid: true, clean, message: '' };
+  }
+
+  /**
+   * Mapeia linha do PostgreSQL (snake_case) para o estado da UI (camelCase)
+   */
+  function mapDbToState(dbProfile, dbLinks = []) {
+    return {
+      profile: {
+        id: dbProfile.id,
+        name: dbProfile.name || '',
+        handle: dbProfile.username || '',
+        bio: dbProfile.bio || '',
+        avatarUrl: dbProfile.avatar_url || '',
+        avatarFrame: dbProfile.avatar_frame || 'frame-gold',
+        mascotStatus: dbProfile.mascot_status || '🌸 Online'
+      },
+      settings: {
+        theme: dbProfile.theme || 'black-gold',
+        buttonShape: dbProfile.button_shape || 'rounded-pill',
+        wallpaper: dbProfile.wallpaper_url || 'none',
+        wallpaperBlur: Number(dbProfile.wallpaper_blur ?? 0),
+        wallpaperOverlay: Number(dbProfile.wallpaper_overlay ?? 40)
+      },
+      links: (dbLinks || []).map((l, idx) => ({
+        id: l.id,
+        title: l.title || '',
+        url: l.url || '',
+        subtitle: l.subtitle || '',
+        icon: l.icon || '',
+        category: l.category || '',
+        highlight: Boolean(l.highlight),
+        active: l.active !== false,
+        position: typeof l.position === 'number' ? l.position : idx,
+        clicks: Number(l.clicks || 0)
+      }))
+    };
+  }
+
+  /**
+   * Verifica se o @usuario está disponível no banco
+   */
+  async function checkUsernameAvailable(rawUsername, excludeUserId = null) {
+    const client = getSupabaseClient();
+    if (!client) return { available: true, clean: sanitizeUsername(rawUsername) };
+
+    const check = validateUsername(rawUsername);
+    if (!check.valid) {
+      return { available: false, clean: check.clean, message: check.message };
+    }
+
+    let query = client
+      .from('profiles')
+      .select('id')
+      .eq('username', check.clean)
+      .limit(1);
+
+    if (excludeUserId) {
+      query = query.neq('id', excludeUserId);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      return { available: false, clean: check.clean, message: 'Erro ao verificar disponibilidade.' };
+    }
+
+    const taken = Array.isArray(data) && data.length > 0;
+    return {
+      available: !taken,
+      clean: check.clean,
+      message: taken ? `O @${check.clean} já está em uso.` : `@${check.clean} está disponível!`
+    };
+  }
+
+  /* ======================== AUTENTICAÇÃO ======================== */
+
+  async function signUpWithEmail(email, password, rawUsername) {
+    const client = getSupabaseClient();
+    if (!client) throw new Error('Supabase não configurado.');
+
+    const availability = await checkUsernameAvailable(rawUsername);
+    if (!availability.available) {
+      throw new Error(availability.message || 'Nome de usuário indisponível.');
+    }
+
+    const { data, error } = await client.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        data: { username: availability.clean },
+        emailRedirectTo: `${window.location.origin}/`
+      }
+    });
+
+    if (error) throw error;
+    return data;
+  }
+
+  async function signInWithEmail(email, password) {
+    const client = getSupabaseClient();
+    if (!client) throw new Error('Supabase não configurado.');
+
+    const { data, error } = await client.auth.signInWithPassword({
+      email: email.trim(),
+      password
+    });
+
+    if (error) throw error;
+    return data;
+  }
+
+  async function signInWithOAuth(provider) {
+    const client = getSupabaseClient();
+    if (!client) throw new Error('Supabase não configurado.');
+
+    const redirectTo = `${window.location.origin}${window.location.pathname.replace(/\/index\.html$/, '') || '/'}`;
+    const { data, error } = await client.auth.signInWithOAuth({
+      provider, // 'google' ou 'discord'
+      options: { redirectTo }
+    });
+
+    if (error) throw error;
+    return data;
+  }
+
+  async function sendPasswordReset(email) {
+    const client = getSupabaseClient();
+    if (!client) throw new Error('Supabase não configurado.');
+
+    const { error } = await client.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/`
+    });
+    if (error) throw error;
+  }
+
+  async function signOut() {
+    const client = getSupabaseClient();
+    if (!client) return;
+    const { error } = await client.auth.signOut();
+    if (error) throw error;
+  }
+
+  async function getSession() {
+    const client = getSupabaseClient();
+    if (!client) return null;
+    const { data, error } = await client.auth.getSession();
+    if (error) return null;
+    return data.session;
+  }
+
+  function onAuthStateChange(callback) {
+    const client = getSupabaseClient();
+    if (!client) return { data: { subscription: { unsubscribe() {} } } };
+    return client.auth.onAuthStateChange(callback);
+  }
+
+  /* ======================== LEITURA DE DADOS ======================== */
+
+  async function fetchPublicProfileByUsername(rawUsername) {
+    const client = getSupabaseClient();
+    if (!client) return null;
+
+    const clean = sanitizeUsername(rawUsername);
+    if (!clean) return null;
+
+    const { data: profile, error: profErr } = await client
+      .from('profiles')
+      .select('*')
+      .eq('username', clean)
+      .maybeSingle();
+
+    if (profErr || !profile) return null;
+
+    const { data: links, error: linksErr } = await client
+      .from('links')
+      .select('*')
+      .eq('profile_id', profile.id)
+      .order('position', { ascending: true });
+
+    if (linksErr) {
+      console.error('Erro ao buscar links públicos:', linksErr);
+    }
+
+    return mapDbToState(profile, links || []);
+  }
+
+  async function fetchOwnerData(userId) {
+    const client = getSupabaseClient();
+    if (!client || !userId) return null;
+
+    // Pequena espera/retry caso o trigger de novo usuário esteja finalizando no banco
+    let profile = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const { data, error } = await client
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle();
+
+      if (!error && data) {
+        profile = data;
+        break;
+      }
+      await new Promise(r => setTimeout(r, 350));
+    }
+
+    if (!profile) return null;
+
+    const { data: links } = await client
+      .from('links')
+      .select('*')
+      .eq('profile_id', userId)
+      .order('position', { ascending: true });
+
+    return mapDbToState(profile, links || []);
+  }
+
+  /* ======================== ESCRITA DE DADOS ======================== */
+
+  async function saveProfileAndSettings(userId, state) {
+    const client = getSupabaseClient();
+    if (!client || !userId) return { ok: false };
+
+    const cleanHandle = sanitizeUsername(state.profile.handle);
+    const payload = {
+      name: state.profile.name || '',
+      bio: state.profile.bio || '',
+      avatar_url: state.profile.avatarUrl || '',
+      avatar_frame: state.profile.avatarFrame || 'frame-gold',
+      mascot_status: state.profile.mascotStatus || '🌸 Online',
+      theme: state.settings.theme || 'black-gold',
+      button_shape: state.settings.buttonShape || 'rounded-pill',
+      wallpaper_url: state.settings.wallpaper || 'none',
+      wallpaper_blur: Number(state.settings.wallpaperBlur || 0),
+      wallpaper_overlay: Number(state.settings.wallpaperOverlay || 40)
+    };
+
+    if (cleanHandle && USERNAME_REGEX.test(cleanHandle)) {
+      payload.username = cleanHandle;
+    }
+
+    const { error } = await client
+      .from('profiles')
+      .update(payload)
+      .eq('id', userId);
+
+    if (error) {
+      if (error.code === '23505') {
+        throw new Error(`O nome @${cleanHandle} já está sendo usado por outra conta.`);
+      }
+      throw error;
+    }
+    return { ok: true };
+  }
+
+  async function createLink(userId, linkObj, position = 0) {
+    const client = getSupabaseClient();
+    if (!client || !userId) return null;
+
+    const { data, error } = await client
+      .from('links')
+      .insert({
+        profile_id: userId,
+        title: linkObj.title,
+        url: linkObj.url,
+        subtitle: linkObj.subtitle || '',
+        icon: linkObj.icon || '',
+        category: linkObj.category || '',
+        highlight: Boolean(linkObj.highlight),
+        active: linkObj.active !== false,
+        position
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data;
+  }
+
+  async function updateLink(linkId, linkObj) {
+    const client = getSupabaseClient();
+    if (!client || !linkId) return null;
+
+    const { data, error } = await client
+      .from('links')
+      .update({
+        title: linkObj.title,
+        url: linkObj.url,
+        subtitle: linkObj.subtitle || '',
+        icon: linkObj.icon || '',
+        category: linkObj.category || '',
+        highlight: Boolean(linkObj.highlight),
+        active: linkObj.active !== false
+      })
+      .eq('id', linkId)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data;
+  }
+
+  async function deleteLink(linkId) {
+    const client = getSupabaseClient();
+    if (!client || !linkId) return;
+    const { error } = await client.from('links').delete().eq('id', linkId);
+    if (error) throw error;
+  }
+
+  async function updateLinksOrder(links) {
+    const client = getSupabaseClient();
+    if (!client || !Array.isArray(links)) return;
+
+    await Promise.all(
+      links.map((link, index) =>
+        client.from('links').update({ position: index }).eq('id', link.id)
+      )
+    );
+  }
+
+  async function replaceAllLinks(userId, links) {
+    const client = getSupabaseClient();
+    if (!client || !userId) return [];
+
+    await client.from('links').delete().eq('profile_id', userId);
+    if (!links || links.length === 0) return [];
+
+    const rows = links.map((l, idx) => ({
+      profile_id: userId,
+      title: l.title || 'Link',
+      url: l.url || 'https://aemeath.link',
+      subtitle: l.subtitle || '',
+      icon: l.icon || '',
+      category: l.category || '',
+      highlight: Boolean(l.highlight),
+      active: l.active !== false,
+      position: idx
+    }));
+
+    const { data, error } = await client.from('links').insert(rows).select();
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function incrementLinkClick(linkId) {
+    const client = getSupabaseClient();
+    if (!client || !linkId) return;
+    try {
+      await client.rpc('increment_link_click', { link_uuid: linkId });
+    } catch (err) {
+      console.warn('Falha silenciosa ao registrar clique:', err);
+    }
+  }
+
+  /* ======================== STORAGE (AVATAR, WALLPAPER E GIFS) ======================== */
+
+  async function uploadMedia(userId, file, folder = 'general') {
+    const client = getSupabaseClient();
+    if (!client || !userId || !file) return null;
+
+    if (file.size > 10 * 1024 * 1024) {
+      throw new Error('O arquivo deve ter no máximo 10MB.');
+    }
+
+    const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const filePath = `${userId}/${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+    const { error: uploadErr } = await client.storage
+      .from('media')
+      .upload(filePath, file, {
+        cacheControl: '3600',
+        upsert: true,
+        contentType: file.type || undefined
+      });
+
+    if (uploadErr) throw uploadErr;
+
+    const { data } = client.storage.from('media').getPublicUrl(filePath);
+    return data.publicUrl;
+  }
+
+  return {
+    sanitizeUsername,
+    validateUsername,
+    checkUsernameAvailable,
+    signUpWithEmail,
+    signInWithEmail,
+    signInWithOAuth,
+    sendPasswordReset,
+    signOut,
+    getSession,
+    onAuthStateChange,
+    fetchPublicProfileByUsername,
+    fetchOwnerData,
+    saveProfileAndSettings,
+    createLink,
+    updateLink,
+    deleteLink,
+    updateLinksOrder,
+    replaceAllLinks,
+    incrementLinkClick,
+    uploadMedia
+  };
+})();

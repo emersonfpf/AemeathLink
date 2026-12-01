@@ -1,10 +1,9 @@
 {
-  "version": 2,
   "cleanUrls": true,
-  "routes": [
+  "rewrites": [
     {
-      "src": "/(.*)",
-      "dest": "/index.html"
+      "source": "/((?!css/|js/|assets/|supabase/|favicon\\.ico).*)",
+      "destination": "/index.html"
     }
   ],
   "headers": [

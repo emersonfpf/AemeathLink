@@ -1,16 +1,17 @@
 /**
- * AEMEATH LINK - APLICAÇÃO PRINCIPAL
- * Gerenciamento de links com suporte a @ e /, GIFs em wallpaper/avatar/ícones,
- * painel lateral em tempo real, temas em inglês e persistência no LocalStorage.
+ * AEMEATH LINK — APLICAÇÃO PRINCIPAL
+ * Sistema de Contas (Supabase Auth: Email/Senha, Google, Discord),
+ * Banco de Dados PostgreSQL, Storage para GIFs/Imagens,
+ * Roteamento /@usuario e ?u=usuario, Painel Lateral em Tempo Real.
  */
 
-// Chaves do LocalStorage
 const STORAGE_KEY = 'aemeath_link_data_v1';
 const PROFILES_STORAGE_KEY = 'aemeath_link_profiles_v1';
 
-// 1. DADOS INICIAIS LIMPOS (Inicia sem nada preenchido)
+// Estado inicial limpo
 const CLEAN_INITIAL_DATA = {
   profile: {
+    id: null,
     name: '',
     handle: '',
     bio: '',
@@ -28,7 +29,7 @@ const CLEAN_INITIAL_DATA = {
   links: []
 };
 
-// 2. DADOS DE DEMONSTRAÇÃO (Opcional pelo botão "Carregar Demo")
+// Dados opcionais de demonstração
 const DEMO_DATA = {
   profile: {
     name: 'Aemeath',
@@ -93,24 +94,128 @@ const DEMO_DATA = {
   ]
 };
 
-// Estado Global da Aplicação
-let appState = loadState();
+// Estado de Execução Global
+let appState = JSON.parse(JSON.stringify(CLEAN_INITIAL_DATA));
+let currentSession = null;
+let isLocalFallbackMode = false;
+let isOwnerViewing = false;
+let viewingUsername = null;
+let profileSyncTimer = null;
+let usernameCheckTimer = null;
+let authBootstrapped = false;
 
-/**
- * Carrega o estado do LocalStorage ou inicia limpo
- */
-function loadState() {
+/* ========================================================
+   ROTEAMENTO: EXTRAI @USUARIO DA URL (/@user OU ?u=user)
+   ======================================================== */
+function getRequestedUsernameFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const queryUser = params.get('u');
+  if (queryUser && queryUser.trim() !== '') {
+    return AuthDB.sanitizeUsername(queryUser);
+  }
+
+  // Suporte a URL limpa: /@username ou /username
+  const path = window.location.pathname.replace(/^\/+|\/+$/g, '');
+  if (!path || path.toLowerCase() === 'index.html') return null;
+
+  // Ignora subcaminhos internos
+  const firstSegment = path.split('/')[0];
+  if (['css', 'js', 'assets', 'supabase'].includes(firstSegment.toLowerCase())) {
+    return null;
+  }
+
+  return AuthDB.sanitizeUsername(firstSegment);
+}
+
+function isLocalhostEnv() {
+  const h = window.location.hostname;
+  return h === 'localhost' || h === '127.0.0.1' || window.location.protocol === 'file:';
+}
+
+function getPublicPageUrl() {
+  const handle = appState.profile && appState.profile.handle
+    ? AuthDB.sanitizeUsername(appState.profile.handle)
+    : '';
+  const origin = window.location.origin;
+
+  if (!handle) return `${origin}/`;
+  if (isLocalhostEnv()) {
+    return `${origin}/?u=${encodeURIComponent(handle)}`;
+  }
+  return `${origin}/@${encodeURIComponent(handle)}`;
+}
+
+/* ========================================================
+   CONTROLE DE TELAS (LOADING / AUTH / 404 / PROFILE)
+   ======================================================== */
+function setActiveView(viewName) {
+  const loadingView = document.getElementById('loadingView');
+  const authView = document.getElementById('authView');
+  const notFoundView = document.getElementById('notFoundView');
+  const pageWrapper = document.getElementById('pageWrapper');
+
+  const quickThemeBtn = document.getElementById('quickThemeBtn');
+  const sharePageBtn = document.getElementById('sharePageBtn');
+  const openAdminBtn = document.getElementById('openAdminBtn');
+  const logoutBtn = document.getElementById('logoutBtn');
+  const visitorCreateBtn = document.getElementById('visitorCreateBtn');
+
+  if (loadingView) loadingView.style.display = viewName === 'loading' ? 'flex' : 'none';
+  if (authView) authView.style.display = viewName === 'auth' ? 'flex' : 'none';
+  if (notFoundView) notFoundView.style.display = viewName === 'not-found' ? 'flex' : 'none';
+  if (pageWrapper) pageWrapper.style.display = viewName === 'profile' ? 'flex' : 'none';
+
+  if (viewName !== 'profile') {
+    closeAdminModal(false);
+    document.documentElement.setAttribute('data-theme', 'black-gold');
+    clearWallpaperVisual();
+  }
+
+  if (viewName === 'profile') {
+    if (quickThemeBtn) quickThemeBtn.style.display = isOwnerViewing ? 'flex' : 'none';
+    if (sharePageBtn) sharePageBtn.style.display = 'flex';
+    if (openAdminBtn) openAdminBtn.style.display = isOwnerViewing ? 'flex' : 'none';
+    if (logoutBtn) logoutBtn.style.display = (isOwnerViewing && (currentSession || isLocalFallbackMode)) ? 'flex' : 'none';
+    if (visitorCreateBtn) visitorCreateBtn.style.display = !isOwnerViewing ? 'flex' : 'none';
+  } else if (viewName === 'not-found') {
+    if (quickThemeBtn) quickThemeBtn.style.display = 'none';
+    if (sharePageBtn) sharePageBtn.style.display = 'none';
+    if (openAdminBtn) openAdminBtn.style.display = 'none';
+    if (logoutBtn) logoutBtn.style.display = 'none';
+    if (visitorCreateBtn) visitorCreateBtn.style.display = 'flex';
+  } else {
+    if (quickThemeBtn) quickThemeBtn.style.display = 'none';
+    if (sharePageBtn) sharePageBtn.style.display = 'none';
+    if (openAdminBtn) openAdminBtn.style.display = 'none';
+    if (logoutBtn) logoutBtn.style.display = 'none';
+    if (visitorCreateBtn) visitorCreateBtn.style.display = 'none';
+  }
+
+  refreshLucideIcons();
+}
+
+function clearWallpaperVisual() {
+  const layer = document.getElementById('wallpaperLayer');
+  const overlayEl = document.getElementById('wallpaperOverlay');
+  if (layer) {
+    layer.style.backgroundImage = 'none';
+    layer.classList.remove('active');
+  }
+  if (overlayEl) overlayEl.classList.remove('active');
+}
+
+/* ========================================================
+   PERSISTÊNCIA (CLOUD SUPABASE + FALLBACK LOCAL)
+   ======================================================== */
+function loadLocalState(requestedUser = null) {
   try {
-    const urlParams = new URLSearchParams(window.location.search);
-    const requestedUser = urlParams.get('u');
-
     if (requestedUser) {
       const allProfiles = JSON.parse(localStorage.getItem(PROFILES_STORAGE_KEY) || '{}');
       if (allProfiles[requestedUser]) {
         return allProfiles[requestedUser];
       }
+      return null;
     }
-
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
@@ -126,15 +231,11 @@ function loadState() {
   return JSON.parse(JSON.stringify(CLEAN_INITIAL_DATA));
 }
 
-/**
- * Salva o estado atual no LocalStorage com tratamento para arquivos GIF grandes
- */
-function saveState() {
+function saveLocalCache() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-
     if (appState.profile && appState.profile.handle) {
-      const handle = appState.profile.handle.replace(/^@/, '').toLowerCase().trim();
+      const handle = AuthDB.sanitizeUsername(appState.profile.handle);
       if (handle) {
         const allProfiles = JSON.parse(localStorage.getItem(PROFILES_STORAGE_KEY) || '{}');
         allProfiles[handle] = JSON.parse(JSON.stringify(appState));
@@ -143,38 +244,172 @@ function saveState() {
     }
     return true;
   } catch (err) {
-    console.error('Erro ao salvar no LocalStorage:', err);
-    showToast('Arquivo muito grande para o cache local. Para GIFs pesados, use uma URL externa (ex: Giphy/Imgur).', 'error');
+    console.error('Erro ao salvar cache local:', err);
+    if (!currentSession) {
+      showToast('Arquivo muito grande para o armazenamento local. Use uma URL ou conecte o Supabase Storage.', 'error');
+    }
     return false;
   }
 }
 
+/**
+ * Sincroniza perfil e configurações visuais (imediato ou debounced para sliders)
+ */
+function syncProfileSettings(debounced = false) {
+  saveLocalCache();
+  if (!currentSession || !isSupabaseConfigured()) return;
+
+  const doSave = async () => {
+    try {
+      await AuthDB.saveProfileAndSettings(currentSession.user.id, appState);
+    } catch (err) {
+      console.error('Erro ao sincronizar perfil:', err);
+      showToast(err.message || 'Erro ao salvar na nuvem.', 'error');
+    }
+  };
+
+  if (debounced) {
+    clearTimeout(profileSyncTimer);
+    profileSyncTimer = setTimeout(doSave, 450);
+  } else {
+    doSave();
+  }
+}
+
 /* ========================================================
-   INICIALIZAÇÃO DA APLICAÇÃO
+   INICIALIZAÇÃO E BOOTSTRAP
    ======================================================== */
 document.addEventListener('DOMContentLoaded', () => {
-  applyTheme(appState.settings.theme);
-  applyButtonShape(appState.settings.buttonShape);
-  applyWallpaper(appState.settings.wallpaper, appState.settings.wallpaperBlur, appState.settings.wallpaperOverlay);
-
-  renderPublicView();
   renderPlatformPicker();
   initEventHandlers();
-  updateAccountUrlDisplay();
-  refreshLucideIcons();
-
-  // Ao abrir sem parâmetro público (?view=public ou ?u=...), inicia diretamente no painel lateral de gerenciamento
-  const urlParams = new URLSearchParams(window.location.search);
-  const isExplicitPublicView = urlParams.get('view') === 'public' || urlParams.has('u');
-
-  if (!isExplicitPublicView) {
-    openAdminModal('tab-links');
-  }
+  initAuthHandlers();
+  bootstrapApp();
 });
 
-/**
- * Atualiza os ícones do Lucide após mudanças no DOM
- */
+async function bootstrapApp() {
+  setActiveView('loading');
+  const cloudReady = isSupabaseConfigured();
+  viewingUsername = getRequestedUsernameFromUrl();
+
+  if (cloudReady) {
+    currentSession = await AuthDB.getSession();
+
+    // Escuta mudanças de login/logout (inclusive retorno do OAuth Google/Discord)
+    if (!authBootstrapped) {
+      authBootstrapped = true;
+      AuthDB.onAuthStateChange(async (event, session) => {
+        currentSession = session;
+        if (event === 'SIGNED_IN' && !viewingUsername) {
+          await openOwnerDashboard();
+        } else if (event === 'SIGNED_OUT') {
+          isOwnerViewing = false;
+          isLocalFallbackMode = false;
+          if (!viewingUsername) {
+            setActiveView('auth');
+          }
+        }
+      });
+    }
+  }
+
+  // CASO 1: Visitando um perfil específico (/@usuario ou ?u=usuario)
+  if (viewingUsername) {
+    let loadedProfile = null;
+
+    if (cloudReady) {
+      loadedProfile = await AuthDB.fetchPublicProfileByUsername(viewingUsername);
+    } else {
+      loadedProfile = loadLocalState(viewingUsername);
+    }
+
+    if (!loadedProfile) {
+      const notFoundHandle = document.getElementById('notFoundHandle');
+      if (notFoundHandle) notFoundHandle.textContent = `@${viewingUsername}`;
+      const claimBtn = document.getElementById('btnClaimUsername');
+      if (claimBtn) {
+        claimBtn.onclick = () => {
+          window.location.href = `/?claim=${encodeURIComponent(viewingUsername)}`;
+        };
+      }
+      setActiveView('not-found');
+      return;
+    }
+
+    appState = loadedProfile;
+    isOwnerViewing = Boolean(
+      (currentSession && loadedProfile.profile.id && currentSession.user.id === loadedProfile.profile.id) ||
+      (!cloudReady && isLocalFallbackMode)
+    );
+
+    applyVisualSettingsOnly();
+    renderPublicView();
+    setActiveView('profile');
+    return;
+  }
+
+  // CASO 2: Raiz (/) — se estiver logado, abre painel direto; senão, abre Login/Cadastro
+  if (cloudReady && currentSession) {
+    await openOwnerDashboard();
+  } else {
+    showAuthScreen(!cloudReady);
+  }
+}
+
+function showAuthScreen(showSetupNotice) {
+  const notice = document.getElementById('supabaseSetupNotice');
+  if (notice) notice.style.display = showSetupNotice ? 'flex' : 'none';
+
+  // Verifica se veio do botão "Reivindicar @usuario" da tela 404
+  const params = new URLSearchParams(window.location.search);
+  const claim = params.get('claim');
+  if (claim) {
+    switchAuthMode('signup');
+    const signupUserInput = document.getElementById('signupUsername');
+    if (signupUserInput) {
+      signupUserInput.value = AuthDB.sanitizeUsername(claim);
+      triggerUsernameCheck(signupUserInput.value);
+    }
+  }
+
+  setActiveView('auth');
+}
+
+async function openOwnerDashboard() {
+  setActiveView('loading');
+
+  if (currentSession && isSupabaseConfigured()) {
+    const ownerData = await AuthDB.fetchOwnerData(currentSession.user.id);
+    if (ownerData) {
+      appState = ownerData;
+    } else {
+      appState = JSON.parse(JSON.stringify(CLEAN_INITIAL_DATA));
+      appState.profile.id = currentSession.user.id;
+    }
+    isOwnerViewing = true;
+    isLocalFallbackMode = false;
+  } else {
+    appState = loadLocalState();
+    isOwnerViewing = true;
+    isLocalFallbackMode = true;
+  }
+
+  applyVisualSettingsOnly();
+  renderPublicView();
+  setActiveView('profile');
+  openAdminModal('tab-links');
+}
+
+function applyVisualSettingsOnly() {
+  applyTheme(appState.settings.theme, false);
+  applyButtonShape(appState.settings.buttonShape, false);
+  applyWallpaper(
+    appState.settings.wallpaper,
+    appState.settings.wallpaperBlur,
+    appState.settings.wallpaperOverlay,
+    false
+  );
+}
+
 function refreshLucideIcons() {
   if (window.lucide && typeof window.lucide.createIcons === 'function') {
     window.lucide.createIcons();
@@ -182,7 +417,224 @@ function refreshLucideIcons() {
 }
 
 /* ========================================================
-   RENDERIZAÇÃO DA PÁGINA PÚBLICA (VISITOR VIEW)
+   EVENTOS DE AUTENTICAÇÃO (LOGIN, CADASTRO, GOOGLE, DISCORD)
+   ======================================================== */
+function switchAuthMode(mode) {
+  const loginForm = document.getElementById('loginForm');
+  const signupForm = document.getElementById('signupForm');
+  document.querySelectorAll('.auth-tab-btn').forEach(btn => {
+    const active = btn.dataset.authMode === mode;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  if (loginForm) loginForm.style.display = mode === 'login' ? 'flex' : 'none';
+  if (signupForm) signupForm.style.display = mode === 'signup' ? 'flex' : 'none';
+}
+
+function triggerUsernameCheck(rawVal) {
+  const feedback = document.getElementById('usernameCheckFeedback');
+  if (!feedback) return;
+
+  const check = AuthDB.validateUsername(rawVal);
+  if (!rawVal || rawVal.trim() === '') {
+    feedback.textContent = '';
+    feedback.className = 'username-feedback';
+    return;
+  }
+
+  if (!check.valid) {
+    feedback.textContent = check.message;
+    feedback.className = 'username-feedback err';
+    return;
+  }
+
+  if (!isSupabaseConfigured()) {
+    feedback.textContent = `@${check.clean} (formato válido)`;
+    feedback.className = 'username-feedback ok';
+    return;
+  }
+
+  feedback.textContent = 'Verificando disponibilidade...';
+  feedback.className = 'username-feedback';
+
+  clearTimeout(usernameCheckTimer);
+  usernameCheckTimer = setTimeout(async () => {
+    const res = await AuthDB.checkUsernameAvailable(check.clean);
+    feedback.textContent = res.message;
+    feedback.className = `username-feedback ${res.available ? 'ok' : 'err'}`;
+  }, 400);
+}
+
+function initAuthHandlers() {
+  // Troca de aba Entrar / Criar Conta
+  document.querySelectorAll('.auth-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchAuthMode(btn.dataset.authMode));
+  });
+
+  // Botão Testar Modo Local (caso Supabase ainda não esteja configurado)
+  const btnEnterLocalMode = document.getElementById('btnEnterLocalMode');
+  if (btnEnterLocalMode) {
+    btnEnterLocalMode.addEventListener('click', () => {
+      isLocalFallbackMode = true;
+      openOwnerDashboard();
+      showToast('Modo local ativado. Conecte o Supabase para salvar na nuvem!');
+    });
+  }
+
+  // Checagem ao vivo do @usuario no cadastro
+  const signupUsername = document.getElementById('signupUsername');
+  if (signupUsername) {
+    signupUsername.addEventListener('input', () => {
+      const clean = AuthDB.sanitizeUsername(signupUsername.value);
+      if (signupUsername.value !== clean) signupUsername.value = clean;
+      triggerUsernameCheck(clean);
+    });
+  }
+
+  // Login com Email e Senha
+  const loginForm = document.getElementById('loginForm');
+  if (loginForm) {
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!isSupabaseConfigured()) {
+        showToast('Configure suas chaves do Supabase em js/supabase-config.js primeiro.', 'error');
+        return;
+      }
+
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      const btn = document.getElementById('btnLoginSubmit');
+
+      try {
+        if (btn) btn.disabled = true;
+        await AuthDB.signInWithEmail(email, password);
+        showToast('Bem-vindo(a) de volta ao Aemeath Link!');
+      } catch (err) {
+        showToast(translateAuthError(err), 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
+
+  // Cadastro com Email, Senha e @usuario único
+  const signupForm = document.getElementById('signupForm');
+  if (signupForm) {
+    signupForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!isSupabaseConfigured()) {
+        showToast('Configure suas chaves do Supabase em js/supabase-config.js primeiro.', 'error');
+        return;
+      }
+
+      const username = document.getElementById('signupUsername').value.trim();
+      const email = document.getElementById('signupEmail').value.trim();
+      const password = document.getElementById('signupPassword').value;
+      const btn = document.getElementById('btnSignupSubmit');
+
+      try {
+        if (btn) btn.disabled = true;
+        const result = await AuthDB.signUpWithEmail(email, password, username);
+
+        if (result && result.session) {
+          showToast('Conta criada com sucesso! Bem-vindo(a)!');
+        } else {
+          showToast('Conta criada! Verifique seu e-mail para confirmar e entrar.', 'success');
+          switchAuthMode('login');
+        }
+      } catch (err) {
+        showToast(translateAuthError(err), 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
+
+  // Recuperar Senha
+  const btnForgot = document.getElementById('btnForgotPassword');
+  if (btnForgot) {
+    btnForgot.addEventListener('click', async () => {
+      if (!isSupabaseConfigured()) {
+        showToast('Configure o Supabase para recuperar senhas.', 'error');
+        return;
+      }
+      const emailInput = document.getElementById('loginEmail');
+      const email = (emailInput && emailInput.value.trim()) || prompt('Digite seu e-mail cadastrado:');
+      if (!email) return;
+
+      try {
+        await AuthDB.sendPasswordReset(email);
+        showToast('Link de redefinição enviado para o seu e-mail!');
+      } catch (err) {
+        showToast(translateAuthError(err), 'error');
+      }
+    });
+  }
+
+  // OAuth Google
+  const btnGoogle = document.getElementById('btnOAuthGoogle');
+  if (btnGoogle) {
+    btnGoogle.addEventListener('click', async () => {
+      if (!isSupabaseConfigured()) {
+        showToast('Configure o Supabase e ative Google em Authentication -> Providers.', 'error');
+        return;
+      }
+      try {
+        await AuthDB.signInWithOAuth('google');
+      } catch (err) {
+        showToast(translateAuthError(err), 'error');
+      }
+    });
+  }
+
+  // OAuth Discord
+  const btnDiscord = document.getElementById('btnOAuthDiscord');
+  if (btnDiscord) {
+    btnDiscord.addEventListener('click', async () => {
+      if (!isSupabaseConfigured()) {
+        showToast('Configure o Supabase e ative Discord em Authentication -> Providers.', 'error');
+        return;
+      }
+      try {
+        await AuthDB.signInWithOAuth('discord');
+      } catch (err) {
+        showToast(translateAuthError(err), 'error');
+      }
+    });
+  }
+
+  // Logout (Sair)
+  const logoutBtn = document.getElementById('logoutBtn');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', async () => {
+      if (currentSession && isSupabaseConfigured()) {
+        try {
+          await AuthDB.signOut();
+          showToast('Você saiu da sua conta.');
+        } catch (err) {
+          showToast('Erro ao sair da conta.', 'error');
+        }
+      } else {
+        isLocalFallbackMode = false;
+        isOwnerViewing = false;
+        showAuthScreen(!isSupabaseConfigured());
+        showToast('Sessão local encerrada.');
+      }
+    });
+  }
+}
+
+function translateAuthError(err) {
+  const msg = (err && err.message) ? err.message : 'Ocorreu um erro na autenticação.';
+  if (msg.includes('Invalid login credentials')) return 'E-mail ou senha incorretos.';
+  if (msg.includes('User already registered')) return 'Este e-mail já está cadastrado.';
+  if (msg.includes('Email not confirmed')) return 'Confirme seu e-mail antes de entrar.';
+  if (msg.includes('Password should be at least')) return 'A senha precisa ter pelo menos 6 caracteres.';
+  return msg;
+}
+
+/* ========================================================
+   RENDERIZAÇÃO DA PÁGINA PÚBLICA
    ======================================================== */
 function renderPublicView() {
   const { profile, links } = appState;
@@ -197,20 +649,24 @@ function renderPublicView() {
   const mascotBadgeEmoji = document.getElementById('mascotBadgeEmoji');
   const mascotBadgeLabel = document.getElementById('mascotBadgeLabel');
 
-  const displayName = profile.name && profile.name.trim() !== '' ? profile.name : 'Seu Nome Aqui';
+  const displayName = profile.name && profile.name.trim() !== '' ? profile.name : (profile.handle ? `@${profile.handle}` : 'Seu Nome Aqui');
   const displayHandle = profile.handle && profile.handle.trim() !== '' ? `@${profile.handle.replace(/^@/, '')}` : '@seulink';
-  const displayBio = profile.bio && profile.bio.trim() !== '' ? profile.bio : 'Personalize sua bio, avatar e links no painel ao lado!';
+  const displayBio = profile.bio && profile.bio.trim() !== '' ? profile.bio : (isOwnerViewing ? 'Personalize sua bio, avatar e links no painel ao lado!' : '');
 
   if (profileNameEl) profileNameEl.textContent = displayName;
   if (profileHandleEl) profileHandleEl.textContent = displayHandle;
-  if (profileBioEl) profileBioEl.textContent = displayBio;
+  if (profileBioEl) {
+    profileBioEl.textContent = displayBio;
+    profileBioEl.style.display = displayBio ? 'block' : 'none';
+  }
 
-  // Moldura do Avatar
+  // Atualiza título da aba do navegador
+  document.title = profile.handle ? `@${profile.handle} | Aemeath Link` : 'Aemeath Link';
+
   if (avatarFrameRing) {
     avatarFrameRing.className = `avatar-ring ${profile.avatarFrame || 'frame-gold'}`;
   }
 
-  // Mascote / Badge de Status Anime
   if (mascotBadge) {
     if (profile.mascotStatus && profile.mascotStatus !== 'none') {
       mascotBadge.style.display = 'flex';
@@ -222,8 +678,7 @@ function renderPublicView() {
     }
   }
 
-  // Avatar e Fallback de Iniciais (Suporta PNG, JPG, WebP e GIF animado)
-  const initials = getInitials(profile.name || 'AL');
+  const initials = getInitials(profile.name || profile.handle || 'AL');
   if (avatarFallbackEl) avatarFallbackEl.textContent = initials;
 
   if (profile.avatarUrl && profile.avatarUrl.trim() !== '') {
@@ -236,13 +691,9 @@ function renderPublicView() {
     avatarFallbackEl.style.display = 'flex';
   }
 
-  // Links
   renderLinksList(links);
 }
 
-/**
- * Iniciais do nome para fallback do avatar
- */
 function getInitials(name) {
   if (!name || name.trim() === '') return 'AL';
   const parts = name.trim().split(/\s+/);
@@ -250,9 +701,6 @@ function getInitials(name) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-/**
- * Renderiza os links públicos com suporte a Card Raro e categorias
- */
 function renderLinksList(links) {
   const container = document.getElementById('linksList');
   const emptyState = document.getElementById('emptyLinksState');
@@ -262,7 +710,21 @@ function renderLinksList(links) {
   const activeLinks = (links || []).filter(l => l.active !== false);
 
   if (activeLinks.length === 0) {
-    if (emptyState) emptyState.style.display = 'block';
+    if (emptyState) {
+      emptyState.style.display = 'block';
+      const btn = emptyState.querySelector('button');
+      const h3 = emptyState.querySelector('h3');
+      const p = emptyState.querySelector('p');
+      if (isOwnerViewing) {
+        if (h3) h3.textContent = 'Página Pronta para Personalizar!';
+        if (p) p.innerHTML = 'Adicione seus links (digite apenas <code>@usuario</code> ou <code>/canal</code>), foto, GIFs e temas no painel lateral.';
+        if (btn) btn.style.display = 'inline-flex';
+      } else {
+        if (h3) h3.textContent = 'Nenhum link publicado ainda';
+        if (p) p.textContent = 'Este perfil ainda não adicionou links públicos.';
+        if (btn) btn.style.display = 'none';
+      }
+    }
     return;
   }
   if (emptyState) emptyState.style.display = 'none';
@@ -313,20 +775,22 @@ function renderLinksList(links) {
   refreshLucideIcons();
 }
 
-/**
- * Registra contagem de cliques
- */
 function registerLinkClick(linkId) {
   const item = (appState.links || []).find(l => l.id === linkId);
   if (item) {
     item.clicks = (item.clicks || 0) + 1;
-    saveState();
+    if (isSupabaseConfigured() && isUuid(linkId)) {
+      AuthDB.incrementLinkClick(linkId);
+    } else {
+      saveLocalCache();
+    }
   }
 }
 
-/**
- * Garante URL válida
- */
+function isUuid(str) {
+  return typeof str === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
+}
+
 function formatUrl(url) {
   if (!url) return '#';
   url = url.trim();
@@ -336,31 +800,24 @@ function formatUrl(url) {
   return url;
 }
 
-/**
- * Formata ícones: Suporta Imagem/GIF (URL ou Base64), SVG de Plataforma, Emoji ou Lucide
- */
 function formatIconHtml(icon) {
   if (!icon || icon.trim() === '') {
     return '<i data-lucide="link"></i>';
   }
   icon = icon.trim();
 
-  // 1. Suporte a Imagens e GIFs (URL externa ou upload Base64 DataURL)
   if (/^(https?:\/\/|data:image\/)/i.test(icon)) {
     return `<img src="${escapeHtml(icon)}" alt="" class="link-icon-img">`;
   }
 
-  // 2. SVG oficial de plataforma
   if (typeof PLATFORM_ICONS !== 'undefined' && PLATFORM_ICONS[icon.toLowerCase()]) {
     return PLATFORM_ICONS[icon.toLowerCase()].svg;
   }
 
-  // 3. Emoji
   if (/\p{Extended_Pictographic}/u.test(icon) || icon.length <= 2) {
     return `<span class="emoji-icon">${icon}</span>`;
   }
 
-  // 4. Lucide Icon
   return `<i data-lucide="${escapeHtml(icon.toLowerCase())}"></i>`;
 }
 
@@ -386,34 +843,36 @@ const THEME_LABELS = {
   'dark-modern': 'Obsidian Glass'
 };
 
-function applyTheme(themeName) {
+function applyTheme(themeName, shouldSync = true) {
   if (!AVAILABLE_THEMES.includes(themeName)) {
     themeName = 'black-gold';
   }
   document.documentElement.setAttribute('data-theme', themeName);
   appState.settings.theme = themeName;
-  saveState();
 
   document.querySelectorAll('.theme-card').forEach(card => {
     card.classList.toggle('active', card.dataset.themeName === themeName);
   });
+
+  if (shouldSync) syncProfileSettings(false);
 }
 
-function applyButtonShape(shape) {
+function applyButtonShape(shape, shouldSync = true) {
   const validShapes = ['rounded-pill', 'rounded-md', 'square'];
   if (!validShapes.includes(shape)) shape = 'rounded-pill';
 
   document.body.classList.remove('btn-shape-rounded-pill', 'btn-shape-rounded-md', 'btn-shape-square');
   document.body.classList.add(`btn-shape-${shape}`);
   appState.settings.buttonShape = shape;
-  saveState();
 
   document.querySelectorAll('.shape-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.shape === shape);
   });
+
+  if (shouldSync) syncProfileSettings(false);
 }
 
-function applyWallpaper(wallpaperUrl, blur = 0, overlay = 40) {
+function applyWallpaper(wallpaperUrl, blur = 0, overlay = 40, shouldSync = true, debouncedSync = false) {
   const layer = document.getElementById('wallpaperLayer');
   const overlayEl = document.getElementById('wallpaperOverlay');
   const blurSlider = document.getElementById('wallpaperBlurSlider');
@@ -425,7 +884,6 @@ function applyWallpaper(wallpaperUrl, blur = 0, overlay = 40) {
   appState.settings.wallpaper = wallpaperUrl;
   appState.settings.wallpaperBlur = parseInt(blur, 10) || 0;
   appState.settings.wallpaperOverlay = parseInt(overlay, 10) || 0;
-  saveState();
 
   if (blurSlider) blurSlider.value = appState.settings.wallpaperBlur;
   if (blurLabel) blurLabel.textContent = `${appState.settings.wallpaperBlur}px`;
@@ -455,26 +913,44 @@ function applyWallpaper(wallpaperUrl, blur = 0, overlay = 40) {
       overlayEl.classList.add('active');
     }
   } else {
-    if (layer) {
-      layer.style.backgroundImage = 'none';
-      layer.classList.remove('active');
-    }
-    if (overlayEl) {
-      overlayEl.classList.remove('active');
-    }
+    clearWallpaperVisual();
   }
+
+  if (shouldSync) syncProfileSettings(debouncedSync);
 }
 
 function cycleTheme() {
   const currentIndex = AVAILABLE_THEMES.indexOf(appState.settings.theme);
   const nextIndex = (currentIndex + 1) % AVAILABLE_THEMES.length;
   const nextTheme = AVAILABLE_THEMES[nextIndex];
-  applyTheme(nextTheme);
+  applyTheme(nextTheme, true);
   showToast(`Theme: ${THEME_LABELS[nextTheme] || nextTheme}`);
 }
 
 /* ========================================================
-   SELETOR DE PLATAFORMAS & RESOLUÇÃO INTELIGENTE (@ E /)
+   UPLOAD UNIFICADO (SUPABASE STORAGE CDN OU BASE64 LOCAL)
+   ======================================================== */
+async function handleMediaFileUpload(file, folder) {
+  if (currentSession && isSupabaseConfigured()) {
+    showToast('Enviando arquivo para a nuvem...');
+    return await AuthDB.uploadMedia(currentSession.user.id, file, folder);
+  }
+
+  // Fallback local Base64
+  const maxLocalMb = folder === 'wallpapers' ? 6 : 4;
+  if (file.size > maxLocalMb * 1024 * 1024) {
+    throw new Error(`No modo local o limite é ${maxLocalMb}MB. Conecte o Supabase para até 10MB ou use URL.`);
+  }
+  return await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (evt) => resolve(evt.target.result);
+    reader.onerror = () => reject(new Error('Falha ao ler arquivo local.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ========================================================
+   SELETOR DE PLATAFORMAS & RESOLUÇÃO (@ E /)
    ======================================================== */
 let currentSelectedPlatformKey = null;
 
@@ -490,10 +966,7 @@ function renderPlatformPicker() {
     btn.dataset.platformKey = key;
     btn.innerHTML = `${platform.svg} <span>${escapeHtml(platform.name)}</span>`;
 
-    btn.addEventListener('click', () => {
-      selectPlatform(key);
-    });
-
+    btn.addEventListener('click', () => selectPlatform(key));
     container.appendChild(btn);
   }
 }
@@ -568,9 +1041,10 @@ function updateResolvedPreview() {
 }
 
 /* ========================================================
-   PAINEL LATERAL DE ADMINISTRAÇÃO E ABAS
+   PAINEL LATERAL DE ADMINISTRAÇÃO
    ======================================================== */
 function openAdminModal(defaultTab = 'tab-links') {
+  if (!isOwnerViewing) return;
   const modal = document.getElementById('adminModal');
   if (!modal) return;
 
@@ -584,13 +1058,13 @@ function openAdminModal(defaultTab = 'tab-links') {
   refreshLucideIcons();
 }
 
-function closeAdminModal() {
+function closeAdminModal(shouldRender = true) {
   const modal = document.getElementById('adminModal');
   if (!modal) return;
   modal.classList.remove('open');
   modal.setAttribute('aria-hidden', 'true');
   document.body.classList.remove('admin-open');
-  renderPublicView();
+  if (shouldRender) renderPublicView();
 }
 
 function switchTab(tabId) {
@@ -631,11 +1105,11 @@ function populateAdminFields() {
   if (selectAvatarFrame) selectAvatarFrame.value = profile.avatarFrame || 'frame-gold';
   if (selectMascotStatus) selectMascotStatus.value = profile.mascotStatus || '🌸 Online';
 
-  updateAvatarPreview(profile.avatarUrl, profile.name);
+  updateAvatarPreview(profile.avatarUrl, profile.name || profile.handle);
 
-  applyTheme(settings.theme);
-  applyButtonShape(settings.buttonShape);
-  applyWallpaper(settings.wallpaper, settings.wallpaperBlur, settings.wallpaperOverlay);
+  applyTheme(settings.theme, false);
+  applyButtonShape(settings.buttonShape, false);
+  applyWallpaper(settings.wallpaper, settings.wallpaperBlur, settings.wallpaperOverlay, false);
 
   updateAccountUrlDisplay();
 }
@@ -656,24 +1130,22 @@ function updateAvatarPreview(url, name) {
   }
 }
 
-function getPublicPageUrl() {
-  const handle = appState.profile && appState.profile.handle ? appState.profile.handle.replace(/^@/, '') : '';
-  const base = `${window.location.origin}${window.location.pathname}`;
-  return handle ? `${base}?u=${encodeURIComponent(handle)}` : base;
-}
-
 function updateAccountUrlDisplay() {
   const domainEl = document.getElementById('accountUrlDomain');
   const handleEl = document.getElementById('accountUrlHandle');
   if (!domainEl || !handleEl) return;
 
-  const currentOrigin = window.location.origin;
-  const currentPath = window.location.pathname.replace(/\/index\.html$/, '');
-  const base = `${currentOrigin}${currentPath}/`;
-  const handle = appState.profile && appState.profile.handle ? appState.profile.handle.replace(/^@/, '') : 'seulink';
+  const handle = appState.profile && appState.profile.handle
+    ? AuthDB.sanitizeUsername(appState.profile.handle)
+    : 'seulink';
 
-  domainEl.textContent = base;
-  handleEl.textContent = `?u=${handle}`;
+  if (isLocalhostEnv()) {
+    domainEl.textContent = `${window.location.origin}/`;
+    handleEl.textContent = `?u=${handle}`;
+  } else {
+    domainEl.textContent = `${window.location.origin}/`;
+    handleEl.textContent = `@${handle}`;
+  }
 }
 
 /* ========================================================
@@ -755,22 +1227,24 @@ function renderAdminLinksList() {
     }
 
     if (toggleActive) {
-      toggleActive.addEventListener('change', (e) => {
+      toggleActive.addEventListener('change', async (e) => {
         link.active = e.target.checked;
-        saveState();
         renderAdminLinksList();
         renderPublicView();
+        saveLocalCache();
+        if (currentSession && isSupabaseConfigured() && isUuid(link.id)) {
+          try {
+            await AuthDB.updateLink(link.id, link);
+          } catch (err) {
+            showToast('Erro ao atualizar status na nuvem.', 'error');
+          }
+        }
         showToast(link.active ? 'Link ativado!' : 'Link ocultado do público.');
       });
     }
 
-    if (btnEdit) {
-      btnEdit.addEventListener('click', () => openLinkEditModal(link.id));
-    }
-
-    if (btnDelete) {
-      btnDelete.addEventListener('click', () => deleteLink(link.id));
-    }
+    if (btnEdit) btnEdit.addEventListener('click', () => openLinkEditModal(link.id));
+    if (btnDelete) btnDelete.addEventListener('click', () => deleteLink(link.id));
 
     item.addEventListener('dragstart', handleDragStart);
     item.addEventListener('dragover', handleDragOver);
@@ -809,29 +1283,46 @@ function handleDragEnd() {
   draggedIndex = null;
 }
 
-function moveLink(fromIndex, toIndex) {
+async function moveLink(fromIndex, toIndex) {
   if (fromIndex < 0 || toIndex < 0 || fromIndex >= appState.links.length || toIndex >= appState.links.length) {
     return;
   }
   const item = appState.links.splice(fromIndex, 1)[0];
   appState.links.splice(toIndex, 0, item);
-  saveState();
   renderAdminLinksList();
   renderPublicView();
+  saveLocalCache();
+
+  if (currentSession && isSupabaseConfigured()) {
+    try {
+      await AuthDB.updateLinksOrder(appState.links);
+    } catch (err) {
+      console.error('Erro ao reordenar na nuvem:', err);
+    }
+  }
 }
 
-function deleteLink(linkId) {
+async function deleteLink(linkId) {
   const item = appState.links.find(l => l.id === linkId);
   const title = item ? item.title : 'Link';
-  if (confirm(`Tem certeza que deseja remover o link "${title}"?`)) {
-    appState.links = appState.links.filter(l => l.id !== linkId);
-    saveState();
-    renderAdminLinksList();
-    renderPublicView();
-    showToast('Link removido com sucesso!');
-    const badge = document.getElementById('linksCountBadge');
-    if (badge) badge.textContent = appState.links.length;
+  if (!confirm(`Tem certeza que deseja remover o link "${title}"?`)) return;
+
+  appState.links = appState.links.filter(l => l.id !== linkId);
+  renderAdminLinksList();
+  renderPublicView();
+  saveLocalCache();
+
+  const badge = document.getElementById('linksCountBadge');
+  if (badge) badge.textContent = appState.links.length;
+
+  if (currentSession && isSupabaseConfigured() && isUuid(linkId)) {
+    try {
+      await AuthDB.deleteLink(linkId);
+    } catch (err) {
+      showToast('Erro ao remover link do banco.', 'error');
+    }
   }
+  showToast('Link removido com sucesso!');
 }
 
 /* ========================================================
@@ -911,16 +1402,12 @@ function openShareModal() {
   }
 
   const textMsg = encodeURIComponent(`Confira meus links e conteúdos em: ${shareUrl}`);
-  
   const btnWa = document.getElementById('shareWhatsAppBtn');
   if (btnWa) btnWa.href = `https://api.whatsapp.com/send?text=${textMsg}`;
-
   const btnTw = document.getElementById('shareTwitterBtn');
   if (btnTw) btnTw.href = `https://twitter.com/intent/tweet?text=${textMsg}`;
-
   const btnLi = document.getElementById('shareLinkedInBtn');
   if (btnLi) btnLi.href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`;
-
   const btnTg = document.getElementById('shareTelegramBtn');
   if (btnTg) btnTg.href = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${textMsg}`;
 
@@ -981,11 +1468,11 @@ function showToast(message, type = 'success') {
     toast.style.transform = 'translateY(10px)';
     toast.style.transition = 'all 0.3s ease';
     setTimeout(() => toast.remove(), 300);
-  }, 3200);
+  }, 3400);
 }
 
 /* ========================================================
-   CONFIGURAÇÃO DE EVENTOS GERAIS
+   EVENTOS GERAIS DO EDITOR
    ======================================================== */
 function initEventHandlers() {
   const quickThemeBtn = document.getElementById('quickThemeBtn');
@@ -1007,7 +1494,7 @@ function initEventHandlers() {
   }
 
   const btnPreviewPublic = document.getElementById('btnPreviewPublic');
-  if (btnPreviewPublic) btnPreviewPublic.addEventListener('click', closeAdminModal);
+  if (btnPreviewPublic) btnPreviewPublic.addEventListener('click', () => closeAdminModal());
 
   const copyUrlFooterBtn = document.getElementById('copyUrlFooterBtn');
   if (copyUrlFooterBtn) {
@@ -1017,37 +1504,28 @@ function initEventHandlers() {
   }
 
   const closeAdminBtn = document.getElementById('closeAdminBtn');
-  if (closeAdminBtn) closeAdminBtn.addEventListener('click', closeAdminModal);
+  if (closeAdminBtn) closeAdminBtn.addEventListener('click', () => closeAdminModal());
 
   document.querySelectorAll('.admin-tabs .tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      switchTab(btn.dataset.tab);
-    });
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
   const addNewLinkBtn = document.getElementById('addNewLinkBtn');
-  if (addNewLinkBtn) {
-    addNewLinkBtn.addEventListener('click', () => openLinkEditModal());
-  }
+  if (addNewLinkBtn) addNewLinkBtn.addEventListener('click', () => openLinkEditModal());
 
   // Autodetecção e resolução em tempo real de @ ou /
   const linkInputUrl = document.getElementById('linkInputUrl');
   if (linkInputUrl) {
     linkInputUrl.addEventListener('input', () => {
       const url = linkInputUrl.value.trim();
-
       if (!currentSelectedPlatformKey && typeof detectPlatformFromUrl === 'function') {
         const detected = detectPlatformFromUrl(url);
-        if (detected) {
-          selectPlatform(detected.key);
-        }
+        if (detected) selectPlatform(detected.key);
       }
-
       updateResolvedPreview();
     });
   }
 
-  // Preview de ícone personalizado (Emoji, SVG ou URL de GIF/Imagem)
   const linkInputIcon = document.getElementById('linkInputIcon');
   if (linkInputIcon) {
     linkInputIcon.addEventListener('input', () => {
@@ -1059,25 +1537,21 @@ function initEventHandlers() {
     });
   }
 
-  // Upload de Imagem ou GIF como ícone de link
+  // Upload de Imagem ou GIF como ícone de link (Storage CDN ou Base64 local)
   const linkInputIconFile = document.getElementById('linkInputIconFile');
   if (linkInputIconFile) {
-    linkInputIconFile.addEventListener('change', (e) => {
+    linkInputIconFile.addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      if (file.size > 4 * 1024 * 1024) {
-        showToast('O ícone/GIF deve ter no máximo 4MB. Para arquivos maiores, cole a URL.', 'error');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = function(evt) {
-        const base64 = evt.target.result;
-        if (linkInputIcon) linkInputIcon.value = base64;
-        updateLinkIconMiniPreview(base64);
+      try {
+        const uploadedUrl = await handleMediaFileUpload(file, 'icons');
+        if (linkInputIcon) linkInputIcon.value = uploadedUrl;
+        updateLinkIconMiniPreview(uploadedUrl);
         document.querySelectorAll('.platform-btn-pick').forEach(b => b.classList.remove('active'));
         showToast('Ícone / GIF carregado!');
-      };
-      reader.readAsDataURL(file);
+      } catch (err) {
+        showToast(err.message || 'Erro ao enviar ícone.', 'error');
+      }
       e.target.value = '';
     });
   }
@@ -1096,10 +1570,10 @@ function initEventHandlers() {
     });
   });
 
-  // Submit do formulário de link com normalização automática
+  // Submit do formulário de Link
   const linkForm = document.getElementById('linkForm');
   if (linkForm) {
-    linkForm.addEventListener('submit', (e) => {
+    linkForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const id = document.getElementById('editLinkId').value;
       const title = document.getElementById('linkInputTitle').value.trim();
@@ -1115,55 +1589,56 @@ function initEventHandlers() {
         return;
       }
 
-      const platformForUrl = currentSelectedPlatformKey || (typeof PLATFORM_ICONS !== 'undefined' && PLATFORM_ICONS[icon.toLowerCase()] ? icon.toLowerCase() : null);
+      const platformForUrl = currentSelectedPlatformKey || (
+        typeof PLATFORM_ICONS !== 'undefined' && PLATFORM_ICONS[icon.toLowerCase()]
+          ? icon.toLowerCase()
+          : null
+      );
       const finalUrl = typeof normalizePlatformInput === 'function'
         ? normalizePlatformInput(platformForUrl, rawUrl)
         : rawUrl;
 
       if (!appState.links) appState.links = [];
 
-      if (id) {
-        const index = appState.links.findIndex(l => l.id === id);
-        if (index !== -1) {
-          appState.links[index] = {
-            ...appState.links[index],
-            title,
-            url: finalUrl,
-            subtitle,
-            icon,
-            category,
-            highlight,
-            active
-          };
-          showToast('Link atualizado com sucesso!');
+      const linkPayload = { title, url: finalUrl, subtitle, icon, category, highlight, active };
+
+      try {
+        if (id) {
+          const index = appState.links.findIndex(l => l.id === id);
+          if (index !== -1) {
+            appState.links[index] = { ...appState.links[index], ...linkPayload };
+            if (currentSession && isSupabaseConfigured() && isUuid(id)) {
+              await AuthDB.updateLink(id, linkPayload);
+            }
+            showToast('Link atualizado com sucesso!');
+          }
+        } else {
+          let createdId = 'link-' + Date.now();
+          if (currentSession && isSupabaseConfigured()) {
+            const dbRow = await AuthDB.createLink(currentSession.user.id, linkPayload, 0);
+            if (dbRow && dbRow.id) createdId = dbRow.id;
+          }
+          appState.links.unshift({ id: createdId, ...linkPayload, clicks: 0 });
+          if (currentSession && isSupabaseConfigured()) {
+            await AuthDB.updateLinksOrder(appState.links);
+          }
+          showToast('Novo link adicionado!');
         }
-      } else {
-        const newLink = {
-          id: 'link-' + Date.now(),
-          title,
-          url: finalUrl,
-          subtitle,
-          icon,
-          category,
-          highlight,
-          active,
-          clicks: 0
-        };
-        appState.links.unshift(newLink);
-        showToast('Novo link adicionado!');
+
+        saveLocalCache();
+        closeLinkEditModal();
+        renderAdminLinksList();
+        renderPublicView();
+
+        const badge = document.getElementById('linksCountBadge');
+        if (badge) badge.textContent = appState.links.length;
+      } catch (err) {
+        showToast(err.message || 'Erro ao salvar link no banco.', 'error');
       }
-
-      saveState();
-      closeLinkEditModal();
-      renderAdminLinksList();
-      renderPublicView();
-
-      const badge = document.getElementById('linksCountBadge');
-      if (badge) badge.textContent = appState.links.length;
     });
   }
 
-  // Formulário de Perfil (Live preview ao alterar moldura/mascote + suporte a GIF no avatar)
+  // Perfil (Live preview + upload de GIF/Avatar para Storage)
   const profileForm = document.getElementById('profileForm');
   const inputBio = document.getElementById('inputBio');
   const bioCharCount = document.getElementById('bioCharCount');
@@ -1179,16 +1654,16 @@ function initEventHandlers() {
   if (selectAvatarFrame) {
     selectAvatarFrame.addEventListener('change', () => {
       appState.profile.avatarFrame = selectAvatarFrame.value;
-      saveState();
       renderPublicView();
+      syncProfileSettings(false);
     });
   }
 
   if (selectMascotStatus) {
     selectMascotStatus.addEventListener('change', () => {
       appState.profile.mascotStatus = selectMascotStatus.value;
-      saveState();
       renderPublicView();
+      syncProfileSettings(false);
     });
   }
 
@@ -1202,45 +1677,63 @@ function initEventHandlers() {
 
   const inputAvatarFile = document.getElementById('inputAvatarFile');
   if (inputAvatarFile) {
-    inputAvatarFile.addEventListener('change', (e) => {
+    inputAvatarFile.addEventListener('change', async (e) => {
       const file = e.target.files[0];
-      if (file) {
-        if (file.size > 4 * 1024 * 1024) {
-          showToast('A imagem/GIF deve ter no máximo 4MB. Para GIFs maiores, use uma URL.', 'error');
-          return;
-        }
-        const reader = new FileReader();
-        reader.onload = function(evt) {
-          const base64 = evt.target.result;
-          if (inputAvatarUrl) inputAvatarUrl.value = base64;
-          updateAvatarPreview(base64, inputName ? inputName.value : '');
-          showToast('Imagem/GIF carregado! Clique em Salvar Perfil.');
-        };
-        reader.readAsDataURL(file);
+      if (!file) return;
+      try {
+        const uploadedUrl = await handleMediaFileUpload(file, 'avatars');
+        if (inputAvatarUrl) inputAvatarUrl.value = uploadedUrl;
+        appState.profile.avatarUrl = uploadedUrl;
+        updateAvatarPreview(uploadedUrl, inputName ? inputName.value : '');
+        renderPublicView();
+        syncProfileSettings(false);
+        showToast('Avatar / GIF salvo com sucesso!');
+      } catch (err) {
+        showToast(err.message || 'Erro ao enviar avatar.', 'error');
       }
       e.target.value = '';
     });
   }
 
   if (profileForm) {
-    profileForm.addEventListener('submit', (e) => {
+    profileForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const rawHandle = document.getElementById('inputHandle').value.trim();
-      const cleanHandle = rawHandle.replace(/^@/, '').toLowerCase();
+      const check = AuthDB.validateUsername(rawHandle);
+
+      if (rawHandle && !check.valid) {
+        showToast(check.message, 'error');
+        return;
+      }
+
+      if (currentSession && isSupabaseConfigured() && check.valid) {
+        const avail = await AuthDB.checkUsernameAvailable(check.clean, currentSession.user.id);
+        if (!avail.available) {
+          showToast(avail.message, 'error');
+          return;
+        }
+      }
 
       appState.profile = {
+        ...appState.profile,
         name: document.getElementById('inputName').value.trim(),
-        handle: cleanHandle,
+        handle: check.clean,
         bio: document.getElementById('inputBio').value.trim(),
         avatarUrl: document.getElementById('inputAvatarUrl').value.trim(),
         avatarFrame: document.getElementById('selectAvatarFrame').value,
         mascotStatus: document.getElementById('selectMascotStatus').value
       };
 
-      if (saveState()) {
+      try {
+        saveLocalCache();
+        if (currentSession && isSupabaseConfigured()) {
+          await AuthDB.saveProfileAndSettings(currentSession.user.id, appState);
+        }
         renderPublicView();
         updateAccountUrlDisplay();
         showToast('Perfil salvo com sucesso!');
+      } catch (err) {
+        showToast(err.message || 'Erro ao salvar perfil.', 'error');
       }
     });
   }
@@ -1249,7 +1742,7 @@ function initEventHandlers() {
   document.querySelectorAll('.theme-card').forEach(card => {
     card.addEventListener('click', () => {
       const themeName = card.dataset.themeName;
-      applyTheme(themeName);
+      applyTheme(themeName, true);
       showToast(`Theme: ${THEME_LABELS[themeName] || themeName}`);
     });
   });
@@ -1257,16 +1750,16 @@ function initEventHandlers() {
   // Formato dos botões
   document.querySelectorAll('.shape-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      applyButtonShape(btn.dataset.shape);
+      applyButtonShape(btn.dataset.shape, true);
       showToast('Estilo dos botões alterado!');
     });
   });
 
-  // Wallpaper (Suporta Imagens e GIFs)
+  // Wallpaper (Suporta Imagens e GIFs + Upload para Storage CDN)
   document.querySelectorAll('.wp-preset-card').forEach(card => {
     card.addEventListener('click', () => {
       const wp = card.dataset.wp;
-      applyWallpaper(wp, appState.settings.wallpaperBlur, appState.settings.wallpaperOverlay);
+      applyWallpaper(wp, appState.settings.wallpaperBlur, appState.settings.wallpaperOverlay, true);
       showToast('Plano de fundo atualizado!');
     });
   });
@@ -1275,27 +1768,22 @@ function initEventHandlers() {
   if (inputWallpaperUrl) {
     inputWallpaperUrl.addEventListener('change', () => {
       const url = inputWallpaperUrl.value.trim();
-      applyWallpaper(url || 'none', appState.settings.wallpaperBlur, appState.settings.wallpaperOverlay);
+      applyWallpaper(url || 'none', appState.settings.wallpaperBlur, appState.settings.wallpaperOverlay, true);
       showToast('Wallpaper aplicado!');
     });
   }
 
   const inputWallpaperFile = document.getElementById('inputWallpaperFile');
   if (inputWallpaperFile) {
-    inputWallpaperFile.addEventListener('change', (e) => {
+    inputWallpaperFile.addEventListener('change', async (e) => {
       const file = e.target.files[0];
-      if (file) {
-        if (file.size > 6 * 1024 * 1024) {
-          showToast('O arquivo/GIF deve ter no máximo 6MB. Para GIFs pesados, cole a URL direta.', 'error');
-          return;
-        }
-        const reader = new FileReader();
-        reader.onload = function(evt) {
-          const base64 = evt.target.result;
-          applyWallpaper(base64, appState.settings.wallpaperBlur, appState.settings.wallpaperOverlay);
-          showToast('Wallpaper (Imagem/GIF) aplicado!');
-        };
-        reader.readAsDataURL(file);
+      if (!file) return;
+      try {
+        const uploadedUrl = await handleMediaFileUpload(file, 'wallpapers');
+        applyWallpaper(uploadedUrl, appState.settings.wallpaperBlur, appState.settings.wallpaperOverlay, true);
+        showToast('Wallpaper (Imagem/GIF) aplicado!');
+      } catch (err) {
+        showToast(err.message || 'Erro ao enviar wallpaper.', 'error');
       }
       e.target.value = '';
     });
@@ -1304,14 +1792,14 @@ function initEventHandlers() {
   const blurSlider = document.getElementById('wallpaperBlurSlider');
   if (blurSlider) {
     blurSlider.addEventListener('input', () => {
-      applyWallpaper(appState.settings.wallpaper, blurSlider.value, appState.settings.wallpaperOverlay);
+      applyWallpaper(appState.settings.wallpaper, blurSlider.value, appState.settings.wallpaperOverlay, true, true);
     });
   }
 
   const overlaySlider = document.getElementById('wallpaperOverlaySlider');
   if (overlaySlider) {
     overlaySlider.addEventListener('input', () => {
-      applyWallpaper(appState.settings.wallpaper, appState.settings.wallpaperBlur, overlaySlider.value);
+      applyWallpaper(appState.settings.wallpaper, appState.settings.wallpaperBlur, overlaySlider.value, true, true);
     });
   }
 
@@ -1319,12 +1807,12 @@ function initEventHandlers() {
   if (btnResetWallpaper) {
     btnResetWallpaper.addEventListener('click', () => {
       if (inputWallpaperUrl) inputWallpaperUrl.value = '';
-      applyWallpaper('none', 0, 40);
+      applyWallpaper('none', 0, 40, true);
       showToast('Fundo restaurado para o padrão do tema.');
     });
   }
 
-  // Aba Meu Link (simplificada)
+  // Aba Meu Link
   const btnCopyAccountUrl = document.getElementById('btnCopyAccountUrl');
   if (btnCopyAccountUrl) {
     btnCopyAccountUrl.addEventListener('click', () => {
@@ -1340,9 +1828,7 @@ function initEventHandlers() {
   }
 
   const btnOpenQrFromAccount = document.getElementById('btnOpenQrFromAccount');
-  if (btnOpenQrFromAccount) {
-    btnOpenQrFromAccount.addEventListener('click', openShareModal);
-  }
+  if (btnOpenQrFromAccount) btnOpenQrFromAccount.addEventListener('click', openShareModal);
 
   // Backup & Demo
   const exportDataBtn = document.getElementById('exportDataBtn');
@@ -1353,14 +1839,28 @@ function initEventHandlers() {
 
   const resetDemoBtn = document.getElementById('resetDemoBtn');
   if (resetDemoBtn) {
-    resetDemoBtn.addEventListener('click', () => {
-      if (confirm('Deseja carregar a demonstração de exemplo do Aemeath Link?')) {
-        appState = JSON.parse(JSON.stringify(DEMO_DATA));
-        saveState();
+    resetDemoBtn.addEventListener('click', async () => {
+      if (!confirm('Deseja carregar a demonstração de exemplo do Aemeath Link?')) return;
+      const keepHandle = appState.profile.handle || DEMO_DATA.profile.handle;
+      const keepId = appState.profile.id || null;
+
+      appState = JSON.parse(JSON.stringify(DEMO_DATA));
+      appState.profile.id = keepId;
+      if (currentSession) appState.profile.handle = keepHandle;
+
+      try {
+        if (currentSession && isSupabaseConfigured()) {
+          await AuthDB.saveProfileAndSettings(currentSession.user.id, appState);
+          const dbLinks = await AuthDB.replaceAllLinks(currentSession.user.id, appState.links);
+          appState.links = dbLinks.map(l => ({ ...l }));
+        }
+        saveLocalCache();
         populateAdminFields();
         renderAdminLinksList();
         renderPublicView();
         showToast('Demonstração carregada!');
+      } catch (err) {
+        showToast(err.message || 'Erro ao carregar demonstração.', 'error');
       }
     });
   }
@@ -1376,8 +1876,7 @@ function initEventHandlers() {
     });
   }
 
-  // CORREÇÃO DO BUG DE ARRASTAR TEXTO PARA FORA DO MODAL:
-  // Só fecha um modal ao clicar no fundo se o mousedown E o click começarem diretamente no backdrop!
+  // Proteção contra fechamento ao selecionar texto e arrastar para fora do modal
   let modalMouseDownTarget = null;
   window.addEventListener('mousedown', (e) => {
     modalMouseDownTarget = e.target;
@@ -1434,20 +1933,33 @@ function importBackupJson(e) {
   if (!file) return;
 
   const reader = new FileReader();
-  reader.onload = function(evt) {
+  reader.onload = async function(evt) {
     try {
       const importedData = JSON.parse(evt.target.result);
       if (!importedData || typeof importedData !== 'object') {
         throw new Error('Formato inválido');
       }
 
+      const keepId = appState.profile.id || null;
+      const keepHandle = appState.profile.handle || '';
+
       appState = {
-        profile: { ...CLEAN_INITIAL_DATA.profile, ...(importedData.profile || {}) },
+        profile: { ...CLEAN_INITIAL_DATA.profile, ...(importedData.profile || {}), id: keepId },
         settings: { ...CLEAN_INITIAL_DATA.settings, ...(importedData.settings || {}) },
         links: Array.isArray(importedData.links) ? importedData.links : []
       };
 
-      saveState();
+      if (currentSession && !appState.profile.handle) {
+        appState.profile.handle = keepHandle;
+      }
+
+      if (currentSession && isSupabaseConfigured()) {
+        await AuthDB.saveProfileAndSettings(currentSession.user.id, appState);
+        const dbLinks = await AuthDB.replaceAllLinks(currentSession.user.id, appState.links);
+        appState.links = dbLinks.map(l => ({ ...l }));
+      }
+
+      saveLocalCache();
       populateAdminFields();
       renderAdminLinksList();
       renderPublicView();
