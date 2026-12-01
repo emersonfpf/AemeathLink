@@ -154,6 +154,7 @@ function setActiveView(viewName) {
   const notFoundView = document.getElementById('notFoundView');
   const pageWrapper = document.getElementById('pageWrapper');
 
+  const navActions = document.getElementById('navActions');
   const quickThemeBtn = document.getElementById('quickThemeBtn');
   const sharePageBtn = document.getElementById('sharePageBtn');
   const openAdminBtn = document.getElementById('openAdminBtn');
@@ -172,18 +173,21 @@ function setActiveView(viewName) {
   }
 
   if (viewName === 'profile') {
+    if (navActions) navActions.style.display = 'flex';
     if (quickThemeBtn) quickThemeBtn.style.display = isOwnerViewing ? 'flex' : 'none';
     if (sharePageBtn) sharePageBtn.style.display = 'flex';
     if (openAdminBtn) openAdminBtn.style.display = isOwnerViewing ? 'flex' : 'none';
     if (logoutBtn) logoutBtn.style.display = (isOwnerViewing && (currentSession || isLocalFallbackMode)) ? 'flex' : 'none';
     if (visitorCreateBtn) visitorCreateBtn.style.display = !isOwnerViewing ? 'flex' : 'none';
   } else if (viewName === 'not-found') {
+    if (navActions) navActions.style.display = 'flex';
     if (quickThemeBtn) quickThemeBtn.style.display = 'none';
     if (sharePageBtn) sharePageBtn.style.display = 'none';
     if (openAdminBtn) openAdminBtn.style.display = 'none';
     if (logoutBtn) logoutBtn.style.display = 'none';
     if (visitorCreateBtn) visitorCreateBtn.style.display = 'flex';
   } else {
+    if (navActions) navActions.style.display = 'none';
     if (quickThemeBtn) quickThemeBtn.style.display = 'none';
     if (sharePageBtn) sharePageBtn.style.display = 'none';
     if (openAdminBtn) openAdminBtn.style.display = 'none';
@@ -288,70 +292,76 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function bootstrapApp() {
   setActiveView('loading');
-  const cloudReady = isSupabaseConfigured();
-  viewingUsername = getRequestedUsernameFromUrl();
-
-  if (cloudReady) {
-    currentSession = await AuthDB.getSession();
-
-    // Escuta mudanças de login/logout (inclusive retorno do OAuth Google/Discord)
-    if (!authBootstrapped) {
-      authBootstrapped = true;
-      AuthDB.onAuthStateChange(async (event, session) => {
-        currentSession = session;
-        if (event === 'SIGNED_IN' && !viewingUsername) {
-          await openOwnerDashboard();
-        } else if (event === 'SIGNED_OUT') {
-          isOwnerViewing = false;
-          isLocalFallbackMode = false;
-          if (!viewingUsername) {
-            setActiveView('auth');
-          }
-        }
-      });
-    }
-  }
-
-  // CASO 1: Visitando um perfil específico (/@usuario ou ?u=usuario)
-  if (viewingUsername) {
-    let loadedProfile = null;
+  try {
+    const cloudReady = isSupabaseConfigured();
+    viewingUsername = getRequestedUsernameFromUrl();
 
     if (cloudReady) {
-      loadedProfile = await AuthDB.fetchPublicProfileByUsername(viewingUsername);
-    } else {
-      loadedProfile = loadLocalState(viewingUsername);
+      currentSession = await AuthDB.getSession();
+
+      // Escuta mudanças de login/logout (inclusive retorno do OAuth Google/Discord)
+      if (!authBootstrapped) {
+        authBootstrapped = true;
+        AuthDB.onAuthStateChange(async (event, session) => {
+          currentSession = session;
+          if (event === 'SIGNED_IN' && !viewingUsername) {
+            await openOwnerDashboard();
+          } else if (event === 'SIGNED_OUT') {
+            isOwnerViewing = false;
+            isLocalFallbackMode = false;
+            if (!viewingUsername) {
+              setActiveView('auth');
+            }
+          }
+        });
+      }
     }
 
-    if (!loadedProfile) {
-      const notFoundHandle = document.getElementById('notFoundHandle');
-      if (notFoundHandle) notFoundHandle.textContent = `@${viewingUsername}`;
-      const claimBtn = document.getElementById('btnClaimUsername');
-      if (claimBtn) {
-        claimBtn.onclick = () => {
-          window.location.href = `/?claim=${encodeURIComponent(viewingUsername)}`;
-        };
+    // CASO 1: Visitando um perfil específico (/@usuario ou ?u=usuario)
+    if (viewingUsername) {
+      let loadedProfile = null;
+
+      if (cloudReady) {
+        loadedProfile = await AuthDB.fetchPublicProfileByUsername(viewingUsername);
+      } else {
+        loadedProfile = loadLocalState(viewingUsername);
       }
-      setActiveView('not-found');
+
+      if (!loadedProfile) {
+        const notFoundHandle = document.getElementById('notFoundHandle');
+        if (notFoundHandle) notFoundHandle.textContent = `@${viewingUsername}`;
+        const claimBtn = document.getElementById('btnClaimUsername');
+        if (claimBtn) {
+          claimBtn.onclick = () => {
+            window.location.href = `/?claim=${encodeURIComponent(viewingUsername)}`;
+          };
+        }
+        setActiveView('not-found');
+        return;
+      }
+
+      appState = loadedProfile;
+      isOwnerViewing = Boolean(
+        (currentSession && loadedProfile.profile.id && currentSession.user.id === loadedProfile.profile.id) ||
+        (!cloudReady && isLocalFallbackMode)
+      );
+
+      applyVisualSettingsOnly();
+      renderPublicView();
+      setActiveView('profile');
       return;
     }
 
-    appState = loadedProfile;
-    isOwnerViewing = Boolean(
-      (currentSession && loadedProfile.profile.id && currentSession.user.id === loadedProfile.profile.id) ||
-      (!cloudReady && isLocalFallbackMode)
-    );
-
-    applyVisualSettingsOnly();
-    renderPublicView();
-    setActiveView('profile');
-    return;
-  }
-
-  // CASO 2: Raiz (/) — se estiver logado, abre painel direto; senão, abre Login/Cadastro
-  if (cloudReady && currentSession) {
-    await openOwnerDashboard();
-  } else {
-    showAuthScreen(!cloudReady);
+    // CASO 2: Raiz (/) — se estiver logado, abre painel direto; senão, abre Login/Cadastro
+    if (cloudReady && currentSession) {
+      await openOwnerDashboard();
+    } else {
+      showAuthScreen(!cloudReady);
+    }
+  } catch (err) {
+    console.error('Erro na inicialização:', err);
+    showAuthScreen(!isSupabaseConfigured());
+    showToast('Erro ao conectar ao servidor. Tente novamente.', 'error');
   }
 }
 
