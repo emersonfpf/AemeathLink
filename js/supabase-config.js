@@ -1,18 +1,13 @@
 /**
  * AEMEATH LINK — CONFIGURAÇÃO DO SUPABASE
  *
- * Como preencher:
- * 1. Crie um projeto gratuito em https://supabase.com
- * 2. Vá em Project Settings -> API
- * 3. Copie "Project URL" e "anon public" key e cole abaixo.
- *
- * Obs: A chave "anon" é pública por design no Supabase — toda a segurança
- * é garantida pelas regras de Row Level Security (RLS) em supabase/schema.sql.
+ * Usa exclusivamente a Project URL e a Publishable Key (pública e segura com RLS).
+ * NUNCA coloque a Secret Key (sb_secret_...) em arquivos do frontend!
  */
 
 const SUPABASE_CONFIG = {
-  url: 'COLE_SUA_SUPABASE_URL_AQUI',        // Ex: https://abcdefghijklm.supabase.co
-  anonKey: 'COLE_SUA_SUPABASE_ANON_KEY_AQUI' // Ex: eyJhbGciOiJIUzI1NiIsInR5cCI6...
+  url: 'https://pxriybemryiksqdwhtxt.supabase.co',
+  anonKey: 'sb_publishable_uVi_2y7OryeIBKvtHCXKzA_UbeIN4Yo'
 };
 
 let _supabaseClient = null;

@@ -131,7 +131,13 @@ $$;
 
 grant execute on function public.increment_link_click(uuid) to anon, authenticated;
 
--- 7. ROW LEVEL SECURITY (RLS) — SEGURANÇA POR USUÁRIO
+-- 7. PERMISSÕES DE SCHEMA/TABELA (GRANTS) + ROW LEVEL SECURITY (RLS)
+grant usage on schema public to anon, authenticated;
+grant select on public.profiles to anon;
+grant select on public.links to anon;
+grant select, insert, update, delete on public.profiles to authenticated;
+grant select, insert, update, delete on public.links to authenticated;
+
 alter table public.profiles enable row level security;
 alter table public.links enable row level security;
 
