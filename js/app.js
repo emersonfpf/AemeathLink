@@ -1,35 +1,22 @@
 /**
- * KONEKTA ✦ YUMEHUB - APLICAÇÃO PRINCIPAL
- * Gerenciamento de links com suporte a @ e /, temas Black & Gold / Cyber / Pastel,
- * molduras anime, mascotes de status e sincronização LocalStorage.
+ * AEMEATH LINK - APLICAÇÃO PRINCIPAL
+ * Gerenciamento de links com suporte a @ e /, GIFs em wallpaper/avatar/ícones,
+ * painel lateral em tempo real, temas em inglês e persistência no LocalStorage.
  */
 
-// Chave do LocalStorage
-const STORAGE_KEY = 'konekta_yumehub_data_v3';
-const PROFILES_STORAGE_KEY = 'konekta_yumehub_profiles_v3';
+// Chaves do LocalStorage
+const STORAGE_KEY = 'aemeath_link_data_v1';
+const PROFILES_STORAGE_KEY = 'aemeath_link_profiles_v1';
 
-// 1. DADOS INICIAIS LIMPOS (Inicia sem nada preenchido conforme solicitado)
+// 1. DADOS INICIAIS LIMPOS (Inicia sem nada preenchido)
 const CLEAN_INITIAL_DATA = {
   profile: {
     name: '',
     handle: '',
-    brandName: 'Konekta',
     bio: '',
     avatarUrl: '',
     avatarFrame: 'frame-gold',
-    mascotStatus: '🌸 Online',
-    verified: false
-  },
-  socials: {
-    instagram: '',
-    whatsapp: '',
-    github: '',
-    linkedin: '',
-    youtube: '',
-    twitter: '',
-    twitch: '',
-    tiktok: '',
-    email: ''
+    mascotStatus: '🌸 Online'
   },
   settings: {
     theme: 'black-gold',
@@ -41,26 +28,15 @@ const CLEAN_INITIAL_DATA = {
   links: []
 };
 
-// 2. DADOS DE DEMONSTRAÇÃO (Estética Anime Waifu Tech / Creator Hub)
+// 2. DADOS DE DEMONSTRAÇÃO (Opcional pelo botão "Carregar Demo")
 const DEMO_DATA = {
   profile: {
-    name: 'Yume / Emerson',
-    handle: 'konekta',
-    brandName: 'Konekta',
-    bio: 'Desenvolvedor & Criador de Conteúdo Waifu Tech ✦ Transformando códigos em mundos digitais ✨',
+    name: 'Aemeath',
+    handle: 'aemeath',
+    bio: 'Criador de conteúdo & Waifu Tech ✦ Todos os meus links, lives e projetos em um só lugar ✨',
     avatarUrl: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=350&q=80',
     avatarFrame: 'frame-gold',
-    mascotStatus: '🌸 Online',
-    verified: true
-  },
-  socials: {
-    youtube: '@alanzoka',
-    twitch: 'alanzoka',
-    twitter: '@konekta',
-    instagram: '@konekta',
-    github: 'emersonsilva',
-    whatsapp: '11999999999',
-    email: 'contato@konekta.me'
+    mascotStatus: '🌸 Online'
   },
   settings: {
     theme: 'black-gold',
@@ -72,9 +48,9 @@ const DEMO_DATA = {
   links: [
     {
       id: 'demo-1',
-      title: '✦ Card Raro: Curso Full Stack & Waifu Tech',
-      subtitle: 'Aprenda desenvolvimento moderno com estética e performance',
-      url: 'https://youtube.com/@alanzoka',
+      title: '✦ Meu Canal Principal no YouTube',
+      subtitle: 'Vídeos, tutoriais e conteúdos novos toda semana',
+      url: 'https://youtube.com/@aemeath',
       icon: 'youtube',
       category: 'Destaques',
       highlight: true,
@@ -83,31 +59,31 @@ const DEMO_DATA = {
     },
     {
       id: 'demo-2',
-      title: 'Canal de Lives na Twitch',
-      subtitle: 'Transmissões ao vivo de código, games e review de setups',
-      url: 'https://twitch.tv/alanzoka',
+      title: 'Lives na Twitch',
+      subtitle: 'Transmissões ao vivo de games, código e bate-papo',
+      url: 'https://twitch.tv/aemeath',
       icon: 'twitch',
-      category: 'Transmissões',
+      category: 'Redes & Comunidade',
       highlight: false,
       active: true,
       clicks: 189
     },
     {
       id: 'demo-3',
-      title: 'Comunidade VIP no Discord',
-      subtitle: 'Troque ideias, tire dúvidas e compartilhe seus projetos',
-      url: 'https://discord.gg/konekta',
+      title: 'Comunidade no Discord',
+      subtitle: 'Entre no servidor para trocar ideias e participar',
+      url: 'https://discord.gg/aemeath',
       icon: 'discord',
-      category: 'Comunidade',
+      category: 'Redes & Comunidade',
       highlight: false,
       active: true,
       clicks: 275
     },
     {
       id: 'demo-4',
-      title: 'Repositórios & Projetos no GitHub',
-      subtitle: 'Confira todos os códigos fontes abertos para a comunidade',
-      url: 'https://github.com/emersonsilva',
+      title: 'Projetos no GitHub',
+      subtitle: 'Confira meus códigos abertos e experimentos',
+      url: 'https://github.com/aemeath',
       icon: 'github',
       category: 'Projetos',
       highlight: false,
@@ -128,7 +104,6 @@ function loadState() {
     const urlParams = new URLSearchParams(window.location.search);
     const requestedUser = urlParams.get('u');
 
-    // Se houver parâmetro de usuário na URL (ex: ?u=konekta), carrega daquele perfil
     if (requestedUser) {
       const allProfiles = JSON.parse(localStorage.getItem(PROFILES_STORAGE_KEY) || '{}');
       if (allProfiles[requestedUser]) {
@@ -141,7 +116,6 @@ function loadState() {
       const parsed = JSON.parse(saved);
       return {
         profile: { ...CLEAN_INITIAL_DATA.profile, ...(parsed.profile || {}) },
-        socials: { ...CLEAN_INITIAL_DATA.socials, ...(parsed.socials || {}) },
         settings: { ...CLEAN_INITIAL_DATA.settings, ...(parsed.settings || {}) },
         links: Array.isArray(parsed.links) ? parsed.links : []
       };
@@ -153,25 +127,25 @@ function loadState() {
 }
 
 /**
- * Salva o estado atual no LocalStorage
+ * Salva o estado atual no LocalStorage com tratamento para arquivos GIF grandes
  */
 function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
 
-    // Salva também no mapa de múltiplos perfis por username (se o handle estiver preenchido)
     if (appState.profile && appState.profile.handle) {
       const handle = appState.profile.handle.replace(/^@/, '').toLowerCase().trim();
       if (handle) {
         const allProfiles = JSON.parse(localStorage.getItem(PROFILES_STORAGE_KEY) || '{}');
         allProfiles[handle] = JSON.parse(JSON.stringify(appState));
         localStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(allProfiles));
-        updateSavedProfilesDropdown();
       }
     }
+    return true;
   } catch (err) {
     console.error('Erro ao salvar no LocalStorage:', err);
-    showToast('Aviso: Armazenamento local pode estar cheio.', 'error');
+    showToast('Arquivo muito grande para o cache local. Para GIFs pesados, use uma URL externa (ex: Giphy/Imgur).', 'error');
+    return false;
   }
 }
 
@@ -187,10 +161,9 @@ document.addEventListener('DOMContentLoaded', () => {
   renderPlatformPicker();
   initEventHandlers();
   updateAccountUrlDisplay();
-  updateSavedProfilesDropdown();
   refreshLucideIcons();
 
-  // "Ao Abrir, já inicie na tela de gerenciar, sem nada preenchido"
+  // Ao abrir sem parâmetro público (?view=public ou ?u=...), inicia diretamente no painel lateral de gerenciamento
   const urlParams = new URLSearchParams(window.location.search);
   const isExplicitPublicView = urlParams.get('view') === 'public' || urlParams.has('u');
 
@@ -212,19 +185,11 @@ function refreshLucideIcons() {
    RENDERIZAÇÃO DA PÁGINA PÚBLICA (VISITOR VIEW)
    ======================================================== */
 function renderPublicView() {
-  const { profile, socials, links } = appState;
+  const { profile, links } = appState;
 
-  // 1. Marca / Título no Topo
-  const displayBrandName = document.getElementById('displayBrandName');
-  if (displayBrandName) {
-    displayBrandName.textContent = profile.brandName && profile.brandName.trim() !== '' ? profile.brandName : 'Konekta';
-  }
-
-  // 2. Perfil
   const profileNameEl = document.getElementById('profileName');
   const profileHandleEl = document.getElementById('profileHandle');
   const profileBioEl = document.getElementById('profileBio');
-  const verifiedBadgeEl = document.getElementById('verifiedBadge');
   const profileAvatarEl = document.getElementById('profileAvatar');
   const avatarFallbackEl = document.getElementById('avatarFallback');
   const avatarFrameRing = document.getElementById('avatarFrameRing');
@@ -234,15 +199,11 @@ function renderPublicView() {
 
   const displayName = profile.name && profile.name.trim() !== '' ? profile.name : 'Seu Nome Aqui';
   const displayHandle = profile.handle && profile.handle.trim() !== '' ? `@${profile.handle.replace(/^@/, '')}` : '@seulink';
-  const displayBio = profile.bio && profile.bio.trim() !== '' ? profile.bio : 'Clique em "Editar Página" para personalizar seus links e bio!';
+  const displayBio = profile.bio && profile.bio.trim() !== '' ? profile.bio : 'Personalize sua bio, avatar e links no painel ao lado!';
 
   if (profileNameEl) profileNameEl.textContent = displayName;
   if (profileHandleEl) profileHandleEl.textContent = displayHandle;
   if (profileBioEl) profileBioEl.textContent = displayBio;
-
-  if (verifiedBadgeEl) {
-    verifiedBadgeEl.style.display = profile.verified ? 'inline-flex' : 'none';
-  }
 
   // Moldura do Avatar
   if (avatarFrameRing) {
@@ -261,8 +222,8 @@ function renderPublicView() {
     }
   }
 
-  // Avatar e Fallback de Iniciais
-  const initials = getInitials(profile.name || 'Konekta');
+  // Avatar e Fallback de Iniciais (Suporta PNG, JPG, WebP e GIF animado)
+  const initials = getInitials(profile.name || 'AL');
   if (avatarFallbackEl) avatarFallbackEl.textContent = initials;
 
   if (profile.avatarUrl && profile.avatarUrl.trim() !== '') {
@@ -275,10 +236,7 @@ function renderPublicView() {
     avatarFallbackEl.style.display = 'flex';
   }
 
-  // 3. Redes Sociais
-  renderSocialLinks(socials);
-
-  // 4. Links
+  // Links
   renderLinksList(links);
 }
 
@@ -286,68 +244,14 @@ function renderPublicView() {
  * Iniciais do nome para fallback do avatar
  */
 function getInitials(name) {
-  if (!name || name.trim() === '') return 'KT';
+  if (!name || name.trim() === '') return 'AL';
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
 /**
- * Renderiza a barra de ícones de redes sociais (suporta @ e links diretos)
- */
-function renderSocialLinks(socials) {
-  const container = document.getElementById('socialLinksBar');
-  if (!container) return;
-  container.innerHTML = '';
-
-  const socialConfig = [
-    { key: 'youtube', icon: 'youtube', title: 'YouTube' },
-    { key: 'twitch', icon: 'tv', title: 'Twitch' },
-    { key: 'twitter', icon: 'twitter', title: 'X / Twitter' },
-    { key: 'instagram', icon: 'instagram', title: 'Instagram' },
-    { key: 'whatsapp', icon: 'phone', title: 'WhatsApp' },
-    { key: 'github', icon: 'github', title: 'GitHub' },
-    { key: 'tiktok', icon: 'music', title: 'TikTok' },
-    { key: 'linkedin', icon: 'linkedin', title: 'LinkedIn' },
-    { key: 'email', icon: 'mail', title: 'E-mail', isEmail: true }
-  ];
-
-  let hasAnySocial = false;
-
-  socialConfig.forEach(item => {
-    let val = socials[item.key];
-    if (val && val.trim() !== '') {
-      hasAnySocial = true;
-      val = val.trim();
-      let href = val;
-
-      if (item.isEmail && !val.startsWith('mailto:')) {
-        href = `mailto:${val}`;
-      } else {
-        // Normaliza automaticamente caso o usuário tenha colocado apenas @ ou /
-        if (typeof normalizePlatformInput === 'function') {
-          href = normalizePlatformInput(item.key, val);
-        }
-      }
-
-      const link = document.createElement('a');
-      link.className = 'social-icon-pill';
-      link.href = href;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.title = item.title;
-      link.setAttribute('aria-label', item.title);
-      link.innerHTML = `<i data-lucide="${item.icon}"></i>`;
-      container.appendChild(link);
-    }
-  });
-
-  container.style.display = hasAnySocial ? 'flex' : 'none';
-  refreshLucideIcons();
-}
-
-/**
- * Renderiza os links públicos com suporte a Card Raro (SSR) e categorias
+ * Renderiza os links públicos com suporte a Card Raro e categorias
  */
 function renderLinksList(links) {
   const container = document.getElementById('linksList');
@@ -433,7 +337,7 @@ function formatUrl(url) {
 }
 
 /**
- * Formata ícones SVG oficiais de plataformas ou emojis
+ * Formata ícones: Suporta Imagem/GIF (URL ou Base64), SVG de Plataforma, Emoji ou Lucide
  */
 function formatIconHtml(icon) {
   if (!icon || icon.trim() === '') {
@@ -441,14 +345,22 @@ function formatIconHtml(icon) {
   }
   icon = icon.trim();
 
+  // 1. Suporte a Imagens e GIFs (URL externa ou upload Base64 DataURL)
+  if (/^(https?:\/\/|data:image\/)/i.test(icon)) {
+    return `<img src="${escapeHtml(icon)}" alt="" class="link-icon-img">`;
+  }
+
+  // 2. SVG oficial de plataforma
   if (typeof PLATFORM_ICONS !== 'undefined' && PLATFORM_ICONS[icon.toLowerCase()]) {
     return PLATFORM_ICONS[icon.toLowerCase()].svg;
   }
 
+  // 3. Emoji
   if (/\p{Extended_Pictographic}/u.test(icon) || icon.length <= 2) {
     return `<span class="emoji-icon">${icon}</span>`;
   }
 
+  // 4. Lucide Icon
   return `<i data-lucide="${escapeHtml(icon.toLowerCase())}"></i>`;
 }
 
@@ -463,9 +375,16 @@ function escapeHtml(str) {
 }
 
 /* ========================================================
-   TEMAS E WALLPAPER
+   TEMAS (EM INGLÊS) E WALLPAPER (IMAGENS & GIFS)
    ======================================================== */
 const AVAILABLE_THEMES = ['black-gold', 'cyber-neon', 'pastel-sakura', 'dark-modern'];
+
+const THEME_LABELS = {
+  'black-gold': 'Golden Darkness',
+  'cyber-neon': 'Cyber Starlight',
+  'pastel-sakura': 'Pastel Sakura',
+  'dark-modern': 'Obsidian Glass'
+};
 
 function applyTheme(themeName) {
   if (!AVAILABLE_THEMES.includes(themeName)) {
@@ -512,7 +431,13 @@ function applyWallpaper(wallpaperUrl, blur = 0, overlay = 40) {
   if (blurLabel) blurLabel.textContent = `${appState.settings.wallpaperBlur}px`;
   if (overlaySlider) overlaySlider.value = appState.settings.wallpaperOverlay;
   if (overlayLabel) overlayLabel.textContent = `${appState.settings.wallpaperOverlay}%`;
-  if (inputWpUrl && wallpaperUrl && wallpaperUrl !== 'none') inputWpUrl.value = wallpaperUrl;
+  if (inputWpUrl) {
+    if (wallpaperUrl && wallpaperUrl !== 'none' && !wallpaperUrl.startsWith('data:image/')) {
+      inputWpUrl.value = wallpaperUrl;
+    } else if (!wallpaperUrl || wallpaperUrl === 'none') {
+      inputWpUrl.value = '';
+    }
+  }
 
   document.querySelectorAll('.wp-preset-card').forEach(card => {
     card.classList.toggle('active', card.dataset.wp === wallpaperUrl);
@@ -545,14 +470,7 @@ function cycleTheme() {
   const nextIndex = (currentIndex + 1) % AVAILABLE_THEMES.length;
   const nextTheme = AVAILABLE_THEMES[nextIndex];
   applyTheme(nextTheme);
-  
-  const themeLabels = {
-    'black-gold': 'Noite Dourada (Black & Gold)',
-    'cyber-neon': 'Cyber Neon / Estelar',
-    'pastel-sakura': 'Claro Minimalista / Pastel',
-    'dark-modern': 'Escuro Moderno'
-  };
-  showToast(`Tema alterado para: ${themeLabels[nextTheme] || nextTheme}`);
+  showToast(`Theme: ${THEME_LABELS[nextTheme] || nextTheme}`);
 }
 
 /* ========================================================
@@ -593,29 +511,27 @@ function selectPlatform(platformKey) {
   const detectBadgeIcon = document.getElementById('detectBadgeIcon');
   const detectBadgeText = document.getElementById('detectBadgeText');
 
-  if (iconInput) iconInput.value = platformKey;
+  if (iconInput) {
+    iconInput.value = platformKey;
+    updateLinkIconMiniPreview(platformKey);
+  }
 
-  // Atualiza a tag de prefixo (ex: youtube.com/ ou twitch.tv/)
   if (prefixTag && platform.baseUrl) {
     prefixTag.textContent = platform.baseUrl.replace(/^https?:\/\//, '');
   }
 
-  // Atualiza placeholder orientando @ ou /
   if (urlInput) {
     urlInput.placeholder = platform.placeholder || '@usuario ou /canal';
   }
 
-  // Sugere título caso esteja vazio
   if (titleInput && (!titleInput.value || titleInput.value.trim() === '')) {
     titleInput.value = platform.defaultTitle;
   }
 
-  // Botões ativos no picker
   document.querySelectorAll('.platform-btn-pick').forEach(b => {
     b.classList.toggle('active', b.dataset.platformKey === platformKey);
   });
 
-  // Badge
   if (detectBadge) {
     detectBadge.style.display = 'flex';
     if (detectBadgeIcon) detectBadgeIcon.innerHTML = platform.svg;
@@ -625,9 +541,13 @@ function selectPlatform(platformKey) {
   updateResolvedPreview();
 }
 
-/**
- * Atualiza o preview do link final resolvido em tempo real
- */
+function updateLinkIconMiniPreview(iconVal) {
+  const mini = document.getElementById('linkIconPreviewMini');
+  if (!mini) return;
+  mini.innerHTML = formatIconHtml(iconVal);
+  refreshLucideIcons();
+}
+
 function updateResolvedPreview() {
   const urlInput = document.getElementById('linkInputUrl');
   const previewBox = document.getElementById('linkResolvedPreview');
@@ -648,7 +568,7 @@ function updateResolvedPreview() {
 }
 
 /* ========================================================
-   MODAL DE ADMINISTRAÇÃO E ABAS
+   PAINEL LATERAL DE ADMINISTRAÇÃO E ABAS
    ======================================================== */
 function openAdminModal(defaultTab = 'tab-links') {
   const modal = document.getElementById('adminModal');
@@ -660,6 +580,7 @@ function openAdminModal(defaultTab = 'tab-links') {
 
   modal.classList.add('open');
   modal.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('admin-open');
   refreshLucideIcons();
 }
 
@@ -668,6 +589,7 @@ function closeAdminModal() {
   if (!modal) return;
   modal.classList.remove('open');
   modal.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('admin-open');
   renderPublicView();
 }
 
@@ -685,57 +607,37 @@ function switchTab(tabId) {
   refreshLucideIcons();
 }
 
-/**
- * Preenche os formulários do painel de administração com os dados do appState
- */
 function populateAdminFields() {
-  const { profile, socials, links, settings } = appState;
+  const { profile, links, settings } = appState;
 
   const linksCountBadge = document.getElementById('linksCountBadge');
   if (linksCountBadge) linksCountBadge.textContent = (links || []).length;
 
-  // Perfil
   const inputName = document.getElementById('inputName');
   const inputHandle = document.getElementById('inputHandle');
-  const inputBrandName = document.getElementById('inputBrandName');
   const inputBio = document.getElementById('inputBio');
   const inputAvatarUrl = document.getElementById('inputAvatarUrl');
-  const inputVerified = document.getElementById('inputVerified');
   const bioCharCount = document.getElementById('bioCharCount');
   const selectAvatarFrame = document.getElementById('selectAvatarFrame');
   const selectMascotStatus = document.getElementById('selectMascotStatus');
 
   if (inputName) inputName.value = profile.name || '';
   if (inputHandle) inputHandle.value = (profile.handle || '').replace(/^@/, '');
-  if (inputBrandName) inputBrandName.value = profile.brandName || 'Konekta';
   if (inputBio) {
     inputBio.value = profile.bio || '';
     if (bioCharCount) bioCharCount.textContent = (profile.bio || '').length;
   }
   if (inputAvatarUrl) inputAvatarUrl.value = profile.avatarUrl || '';
-  if (inputVerified) inputVerified.checked = !!profile.verified;
   if (selectAvatarFrame) selectAvatarFrame.value = profile.avatarFrame || 'frame-gold';
   if (selectMascotStatus) selectMascotStatus.value = profile.mascotStatus || '🌸 Online';
 
   updateAvatarPreview(profile.avatarUrl, profile.name);
 
-  // Redes Sociais
-  for (const [key, val] of Object.entries(socials || {})) {
-    const input = document.getElementById(`social${capitalize(key)}`);
-    if (input) input.value = val || '';
-  }
-
-  // Temas e Wallpaper
   applyTheme(settings.theme);
   applyButtonShape(settings.buttonShape);
   applyWallpaper(settings.wallpaper, settings.wallpaperBlur, settings.wallpaperOverlay);
 
-  // Conta & URL
   updateAccountUrlDisplay();
-}
-
-function capitalize(str) {
-  return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
 function updateAvatarPreview(url, name) {
@@ -743,7 +645,7 @@ function updateAvatarPreview(url, name) {
   const fallback = document.getElementById('avatarPreviewFallback');
   if (!img || !fallback) return;
 
-  fallback.textContent = getInitials(name || 'Konekta');
+  fallback.textContent = getInitials(name || 'AL');
   if (url && url.trim() !== '') {
     img.src = url;
     img.style.display = 'block';
@@ -752,6 +654,12 @@ function updateAvatarPreview(url, name) {
     img.style.display = 'none';
     fallback.style.display = 'flex';
   }
+}
+
+function getPublicPageUrl() {
+  const handle = appState.profile && appState.profile.handle ? appState.profile.handle.replace(/^@/, '') : '';
+  const base = `${window.location.origin}${window.location.pathname}`;
+  return handle ? `${base}?u=${encodeURIComponent(handle)}` : base;
 }
 
 function updateAccountUrlDisplay() {
@@ -766,29 +674,6 @@ function updateAccountUrlDisplay() {
 
   domainEl.textContent = base;
   handleEl.textContent = `?u=${handle}`;
-}
-
-function updateSavedProfilesDropdown() {
-  const select = document.getElementById('selectSavedProfiles');
-  if (!select) return;
-
-  const currentHandle = appState.profile && appState.profile.handle ? appState.profile.handle.replace(/^@/, '').toLowerCase() : '';
-  const allProfiles = JSON.parse(localStorage.getItem(PROFILES_STORAGE_KEY) || '{}');
-
-  select.innerHTML = '';
-  const currentOpt = document.createElement('option');
-  currentOpt.value = 'current';
-  currentOpt.textContent = `Perfil Ativo (${currentHandle ? '@' + currentHandle : 'Sem @usuário'})`;
-  select.appendChild(currentOpt);
-
-  for (const handle of Object.keys(allProfiles)) {
-    if (handle !== currentHandle) {
-      const opt = document.createElement('option');
-      opt.value = handle;
-      opt.textContent = `@${handle}`;
-      select.appendChild(opt);
-    }
-  }
 }
 
 /* ========================================================
@@ -828,7 +713,7 @@ function renderAdminLinksList() {
         <div class="admin-link-info">
           <div class="admin-link-title-row">
             <span class="admin-link-title">${escapeHtml(link.title)}</span>
-            ${link.highlight ? '<span class="badge-featured">✦ CARD RARO</span>' : ''}
+            ${link.highlight ? '<span class="badge-featured">✦ RARO</span>' : ''}
           </div>
           <span class="admin-link-url">${escapeHtml(link.url)} • ${link.clicks || 0} cliques</span>
         </div>
@@ -856,7 +741,6 @@ function renderAdminLinksList() {
       </div>
     `;
 
-    // Eventos
     const btnUp = item.querySelector('.btn-move-up');
     const btnDown = item.querySelector('.btn-move-down');
     const toggleActive = item.querySelector('.toggle-active-checkbox');
@@ -888,7 +772,6 @@ function renderAdminLinksList() {
       btnDelete.addEventListener('click', () => deleteLink(link.id));
     }
 
-    // HTML5 Drag and Drop
     item.addEventListener('dragstart', handleDragStart);
     item.addEventListener('dragover', handleDragOver);
     item.addEventListener('drop', handleDrop);
@@ -968,6 +851,7 @@ function openLinkEditModal(linkId = null) {
   if (detectBadge) detectBadge.style.display = 'none';
   if (previewBox) previewBox.style.display = 'none';
   if (prefixTag) prefixTag.textContent = 'https://';
+  updateLinkIconMiniPreview('');
 
   document.querySelectorAll('.platform-btn-pick').forEach(b => b.classList.remove('active'));
 
@@ -984,9 +868,12 @@ function openLinkEditModal(linkId = null) {
     document.getElementById('linkInputHighlight').checked = !!link.highlight;
     document.getElementById('linkInputActive').checked = link.active !== false;
 
-    if (link.icon) {
+    if (link.icon && typeof PLATFORM_ICONS !== 'undefined' && PLATFORM_ICONS[link.icon.toLowerCase()]) {
       selectPlatform(link.icon.toLowerCase());
+    } else {
+      updateLinkIconMiniPreview(link.icon || '');
     }
+    updateResolvedPreview();
   } else {
     titleEl.textContent = 'Adicionar Novo Link';
     document.getElementById('editLinkId').value = '';
@@ -1014,12 +901,7 @@ function openShareModal() {
   const modal = document.getElementById('shareModal');
   if (!modal) return;
 
-  const handle = appState.profile && appState.profile.handle ? appState.profile.handle.replace(/^@/, '') : '';
-  let shareUrl = window.location.origin + window.location.pathname;
-  if (handle) {
-    shareUrl += `?u=${encodeURIComponent(handle)}`;
-  }
-
+  const shareUrl = getPublicPageUrl();
   const urlInput = document.getElementById('shareUrlInput');
   const qrImg = document.getElementById('qrCodeImage');
   if (urlInput) urlInput.value = shareUrl;
@@ -1113,7 +995,16 @@ function initEventHandlers() {
   if (sharePageBtn) sharePageBtn.addEventListener('click', openShareModal);
 
   const openAdminBtn = document.getElementById('openAdminBtn');
-  if (openAdminBtn) openAdminBtn.addEventListener('click', () => openAdminModal());
+  if (openAdminBtn) {
+    openAdminBtn.addEventListener('click', () => {
+      const modal = document.getElementById('adminModal');
+      if (modal && modal.classList.contains('open')) {
+        closeAdminModal();
+      } else {
+        openAdminModal();
+      }
+    });
+  }
 
   const btnPreviewPublic = document.getElementById('btnPreviewPublic');
   if (btnPreviewPublic) btnPreviewPublic.addEventListener('click', closeAdminModal);
@@ -1121,9 +1012,7 @@ function initEventHandlers() {
   const copyUrlFooterBtn = document.getElementById('copyUrlFooterBtn');
   if (copyUrlFooterBtn) {
     copyUrlFooterBtn.addEventListener('click', () => {
-      const handle = appState.profile && appState.profile.handle ? appState.profile.handle.replace(/^@/, '') : '';
-      const url = handle ? `${window.location.origin}${window.location.pathname}?u=${encodeURIComponent(handle)}` : window.location.href;
-      copyToClipboard(url, 'Link da sua página copiado!');
+      copyToClipboard(getPublicPageUrl(), 'Link da página copiado!');
     });
   }
 
@@ -1141,13 +1030,12 @@ function initEventHandlers() {
     addNewLinkBtn.addEventListener('click', () => openLinkEditModal());
   }
 
-  // Monitora input do campo URL para auto-detecção e resolução em tempo real de @ ou /
+  // Autodetecção e resolução em tempo real de @ ou /
   const linkInputUrl = document.getElementById('linkInputUrl');
   if (linkInputUrl) {
     linkInputUrl.addEventListener('input', () => {
       const url = linkInputUrl.value.trim();
 
-      // Se ainda não tiver plataforma selecionada, tenta autodetectar por domínio
       if (!currentSelectedPlatformKey && typeof detectPlatformFromUrl === 'function') {
         const detected = detectPlatformFromUrl(url);
         if (detected) {
@@ -1159,6 +1047,41 @@ function initEventHandlers() {
     });
   }
 
+  // Preview de ícone personalizado (Emoji, SVG ou URL de GIF/Imagem)
+  const linkInputIcon = document.getElementById('linkInputIcon');
+  if (linkInputIcon) {
+    linkInputIcon.addEventListener('input', () => {
+      const val = linkInputIcon.value.trim();
+      updateLinkIconMiniPreview(val);
+      if (typeof PLATFORM_ICONS === 'undefined' || !PLATFORM_ICONS[val.toLowerCase()]) {
+        document.querySelectorAll('.platform-btn-pick').forEach(b => b.classList.remove('active'));
+      }
+    });
+  }
+
+  // Upload de Imagem ou GIF como ícone de link
+  const linkInputIconFile = document.getElementById('linkInputIconFile');
+  if (linkInputIconFile) {
+    linkInputIconFile.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.size > 4 * 1024 * 1024) {
+        showToast('O ícone/GIF deve ter no máximo 4MB. Para arquivos maiores, cole a URL.', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const base64 = evt.target.result;
+        if (linkInputIcon) linkInputIcon.value = base64;
+        updateLinkIconMiniPreview(base64);
+        document.querySelectorAll('.platform-btn-pick').forEach(b => b.classList.remove('active'));
+        showToast('Ícone / GIF carregado!');
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
+  }
+
   const closeLinkModalBtn = document.getElementById('closeLinkModalBtn');
   if (closeLinkModalBtn) closeLinkModalBtn.addEventListener('click', closeLinkEditModal);
 
@@ -1167,8 +1090,8 @@ function initEventHandlers() {
 
   document.querySelectorAll('.preset-emoji').forEach(btn => {
     btn.addEventListener('click', () => {
-      const input = document.getElementById('linkInputIcon');
-      if (input) input.value = btn.dataset.emoji;
+      if (linkInputIcon) linkInputIcon.value = btn.dataset.emoji;
+      updateLinkIconMiniPreview(btn.dataset.emoji);
       document.querySelectorAll('.platform-btn-pick').forEach(b => b.classList.remove('active'));
     });
   });
@@ -1192,9 +1115,9 @@ function initEventHandlers() {
         return;
       }
 
-      // Normaliza para URL canônica (caso tenha colocado apenas @canal ou /canal)
-      const finalUrl = typeof normalizePlatformInput === 'function' 
-        ? normalizePlatformInput(currentSelectedPlatformKey || icon, rawUrl)
+      const platformForUrl = currentSelectedPlatformKey || (typeof PLATFORM_ICONS !== 'undefined' && PLATFORM_ICONS[icon.toLowerCase()] ? icon.toLowerCase() : null);
+      const finalUrl = typeof normalizePlatformInput === 'function'
+        ? normalizePlatformInput(platformForUrl, rawUrl)
         : rawUrl;
 
       if (!appState.links) appState.links = [];
@@ -1240,14 +1163,32 @@ function initEventHandlers() {
     });
   }
 
-  // Formulário de Perfil com Suporte a Moldura e Mascote
+  // Formulário de Perfil (Live preview ao alterar moldura/mascote + suporte a GIF no avatar)
   const profileForm = document.getElementById('profileForm');
   const inputBio = document.getElementById('inputBio');
   const bioCharCount = document.getElementById('bioCharCount');
+  const selectAvatarFrame = document.getElementById('selectAvatarFrame');
+  const selectMascotStatus = document.getElementById('selectMascotStatus');
 
   if (inputBio && bioCharCount) {
     inputBio.addEventListener('input', () => {
       bioCharCount.textContent = inputBio.value.length;
+    });
+  }
+
+  if (selectAvatarFrame) {
+    selectAvatarFrame.addEventListener('change', () => {
+      appState.profile.avatarFrame = selectAvatarFrame.value;
+      saveState();
+      renderPublicView();
+    });
+  }
+
+  if (selectMascotStatus) {
+    selectMascotStatus.addEventListener('change', () => {
+      appState.profile.mascotStatus = selectMascotStatus.value;
+      saveState();
+      renderPublicView();
     });
   }
 
@@ -1264,8 +1205,8 @@ function initEventHandlers() {
     inputAvatarFile.addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (file) {
-        if (file.size > 2 * 1024 * 1024) {
-          showToast('A imagem deve ter no máximo 2MB.', 'error');
+        if (file.size > 4 * 1024 * 1024) {
+          showToast('A imagem/GIF deve ter no máximo 4MB. Para GIFs maiores, use uma URL.', 'error');
           return;
         }
         const reader = new FileReader();
@@ -1273,10 +1214,11 @@ function initEventHandlers() {
           const base64 = evt.target.result;
           if (inputAvatarUrl) inputAvatarUrl.value = base64;
           updateAvatarPreview(base64, inputName ? inputName.value : '');
-          showToast('Imagem carregada! Clique em Salvar Perfil.');
+          showToast('Imagem/GIF carregado! Clique em Salvar Perfil.');
         };
         reader.readAsDataURL(file);
       }
+      e.target.value = '';
     });
   }
 
@@ -1285,54 +1227,30 @@ function initEventHandlers() {
       e.preventDefault();
       const rawHandle = document.getElementById('inputHandle').value.trim();
       const cleanHandle = rawHandle.replace(/^@/, '').toLowerCase();
-      const brandVal = document.getElementById('inputBrandName').value.trim() || 'Konekta';
 
       appState.profile = {
         name: document.getElementById('inputName').value.trim(),
         handle: cleanHandle,
-        brandName: brandVal,
         bio: document.getElementById('inputBio').value.trim(),
         avatarUrl: document.getElementById('inputAvatarUrl').value.trim(),
         avatarFrame: document.getElementById('selectAvatarFrame').value,
-        mascotStatus: document.getElementById('selectMascotStatus').value,
-        verified: document.getElementById('inputVerified').checked
+        mascotStatus: document.getElementById('selectMascotStatus').value
       };
 
-      saveState();
-      renderPublicView();
-      updateAccountUrlDisplay();
-      showToast('Perfil salvo com sucesso!');
+      if (saveState()) {
+        renderPublicView();
+        updateAccountUrlDisplay();
+        showToast('Perfil salvo com sucesso!');
+      }
     });
   }
 
-  // Redes Sociais
-  const socialsForm = document.getElementById('socialsForm');
-  if (socialsForm) {
-    socialsForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      appState.socials = {
-        youtube: document.getElementById('socialYouTube').value.trim(),
-        twitch: document.getElementById('socialTwitch').value.trim(),
-        twitter: document.getElementById('socialTwitter').value.trim(),
-        instagram: document.getElementById('socialInstagram').value.trim(),
-        whatsapp: document.getElementById('socialWhatsApp').value.trim(),
-        github: document.getElementById('socialGitHub').value.trim(),
-        tiktok: document.getElementById('socialTikTok').value.trim(),
-        linkedin: document.getElementById('socialLinkedIn').value.trim(),
-        email: document.getElementById('socialEmail').value.trim()
-      };
-      saveState();
-      renderPublicView();
-      showToast('Redes sociais atualizadas!');
-    });
-  }
-
-  // Temas
+  // Temas (em inglês)
   document.querySelectorAll('.theme-card').forEach(card => {
     card.addEventListener('click', () => {
       const themeName = card.dataset.themeName;
       applyTheme(themeName);
-      showToast('Tema visual aplicado!');
+      showToast(`Theme: ${THEME_LABELS[themeName] || themeName}`);
     });
   });
 
@@ -1344,7 +1262,7 @@ function initEventHandlers() {
     });
   });
 
-  // Wallpaper
+  // Wallpaper (Suporta Imagens e GIFs)
   document.querySelectorAll('.wp-preset-card').forEach(card => {
     card.addEventListener('click', () => {
       const wp = card.dataset.wp;
@@ -1357,7 +1275,7 @@ function initEventHandlers() {
   if (inputWallpaperUrl) {
     inputWallpaperUrl.addEventListener('change', () => {
       const url = inputWallpaperUrl.value.trim();
-      applyWallpaper(url, appState.settings.wallpaperBlur, appState.settings.wallpaperOverlay);
+      applyWallpaper(url || 'none', appState.settings.wallpaperBlur, appState.settings.wallpaperOverlay);
       showToast('Wallpaper aplicado!');
     });
   }
@@ -1367,18 +1285,19 @@ function initEventHandlers() {
     inputWallpaperFile.addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (file) {
-        if (file.size > 3 * 1024 * 1024) {
-          showToast('A imagem deve ter no máximo 3MB.', 'error');
+        if (file.size > 6 * 1024 * 1024) {
+          showToast('O arquivo/GIF deve ter no máximo 6MB. Para GIFs pesados, cole a URL direta.', 'error');
           return;
         }
         const reader = new FileReader();
         reader.onload = function(evt) {
           const base64 = evt.target.result;
           applyWallpaper(base64, appState.settings.wallpaperBlur, appState.settings.wallpaperOverlay);
-          showToast('Wallpaper carregado com sucesso!');
+          showToast('Wallpaper (Imagem/GIF) aplicado!');
         };
         reader.readAsDataURL(file);
       }
+      e.target.value = '';
     });
   }
 
@@ -1405,62 +1324,27 @@ function initEventHandlers() {
     });
   }
 
-  // Conta & Link Único
+  // Aba Meu Link (simplificada)
   const btnCopyAccountUrl = document.getElementById('btnCopyAccountUrl');
   if (btnCopyAccountUrl) {
     btnCopyAccountUrl.addEventListener('click', () => {
-      const handle = appState.profile && appState.profile.handle ? appState.profile.handle.replace(/^@/, '') : 'seulink';
-      const link = `${window.location.origin}${window.location.pathname}?u=${encodeURIComponent(handle)}`;
-      copyToClipboard(link, 'Link público exclusivo copiado com sucesso!');
+      copyToClipboard(getPublicPageUrl(), 'Link da página copiado com sucesso!');
     });
   }
 
   const btnTestAccountUrl = document.getElementById('btnTestAccountUrl');
   if (btnTestAccountUrl) {
     btnTestAccountUrl.addEventListener('click', () => {
-      const handle = appState.profile && appState.profile.handle ? appState.profile.handle.replace(/^@/, '') : 'seulink';
-      const link = `${window.location.origin}${window.location.pathname}?u=${encodeURIComponent(handle)}`;
-      window.open(link, '_blank');
+      window.open(getPublicPageUrl(), '_blank');
     });
   }
 
-  const selectSavedProfiles = document.getElementById('selectSavedProfiles');
-  if (selectSavedProfiles) {
-    selectSavedProfiles.addEventListener('change', () => {
-      const chosen = selectSavedProfiles.value;
-      if (chosen && chosen !== 'current') {
-        const allProfiles = JSON.parse(localStorage.getItem(PROFILES_STORAGE_KEY) || '{}');
-        if (allProfiles[chosen]) {
-          appState = JSON.parse(JSON.stringify(allProfiles[chosen]));
-          saveState();
-          populateAdminFields();
-          renderAdminLinksList();
-          renderPublicView();
-          showToast(`Perfil @${chosen} carregado!`);
-        }
-      }
-    });
+  const btnOpenQrFromAccount = document.getElementById('btnOpenQrFromAccount');
+  if (btnOpenQrFromAccount) {
+    btnOpenQrFromAccount.addEventListener('click', openShareModal);
   }
 
-  const btnCreateNewProfile = document.getElementById('btnCreateNewProfile');
-  if (btnCreateNewProfile) {
-    btnCreateNewProfile.addEventListener('click', () => {
-      const newHandle = prompt('Digite o @nome do novo usuário (ex: meunovoprojeto):');
-      if (newHandle && newHandle.trim() !== '') {
-        const cleanH = newHandle.replace(/^@/, '').toLowerCase().trim();
-        appState = JSON.parse(JSON.stringify(CLEAN_INITIAL_DATA));
-        appState.profile.handle = cleanH;
-        appState.profile.name = cleanH;
-        saveState();
-        populateAdminFields();
-        renderAdminLinksList();
-        renderPublicView();
-        showToast(`Novo perfil @${cleanH} pronto para editar!`);
-      }
-    });
-  }
-
-  // Backup & Demonstração Waifu Tech
+  // Backup & Demo
   const exportDataBtn = document.getElementById('exportDataBtn');
   if (exportDataBtn) exportDataBtn.addEventListener('click', exportBackupJson);
 
@@ -1470,13 +1354,13 @@ function initEventHandlers() {
   const resetDemoBtn = document.getElementById('resetDemoBtn');
   if (resetDemoBtn) {
     resetDemoBtn.addEventListener('click', () => {
-      if (confirm('Deseja carregar a demonstração temática Konekta / YumeHub?')) {
+      if (confirm('Deseja carregar a demonstração de exemplo do Aemeath Link?')) {
         appState = JSON.parse(JSON.stringify(DEMO_DATA));
         saveState();
         populateAdminFields();
         renderAdminLinksList();
         renderPublicView();
-        showToast('Demonstração Konekta carregada com sucesso!');
+        showToast('Demonstração carregada!');
       }
     });
   }
@@ -1492,21 +1376,43 @@ function initEventHandlers() {
     });
   }
 
-  window.addEventListener('click', (e) => {
-    if (e.target.classList.contains('modal-backdrop')) {
-      e.target.classList.remove('open');
-      e.target.setAttribute('aria-hidden', 'true');
-      renderPublicView();
-    }
+  // CORREÇÃO DO BUG DE ARRASTAR TEXTO PARA FORA DO MODAL:
+  // Só fecha um modal ao clicar no fundo se o mousedown E o click começarem diretamente no backdrop!
+  let modalMouseDownTarget = null;
+  window.addEventListener('mousedown', (e) => {
+    modalMouseDownTarget = e.target;
   });
 
+  window.addEventListener('click', (e) => {
+    if (
+      e.target.classList.contains('modal-backdrop') &&
+      modalMouseDownTarget === e.target
+    ) {
+      if (e.target.id === 'adminModal') {
+        closeAdminModal();
+      } else if (e.target.id === 'linkEditModal') {
+        closeLinkEditModal();
+      } else if (e.target.id === 'shareModal') {
+        closeShareModal();
+      }
+    }
+    modalMouseDownTarget = null;
+  });
+
+  // Tecla ESC fecha apenas o modal mais acima por vez
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      document.querySelectorAll('.modal-backdrop.open').forEach(m => {
-        m.classList.remove('open');
-        m.setAttribute('aria-hidden', 'true');
-      });
-      renderPublicView();
+      const linkModal = document.getElementById('linkEditModal');
+      const shareModal = document.getElementById('shareModal');
+      const adminModal = document.getElementById('adminModal');
+
+      if (linkModal && linkModal.classList.contains('open')) {
+        closeLinkEditModal();
+      } else if (shareModal && shareModal.classList.contains('open')) {
+        closeShareModal();
+      } else if (adminModal && adminModal.classList.contains('open')) {
+        closeAdminModal();
+      }
     }
   });
 }
@@ -1516,7 +1422,7 @@ function exportBackupJson() {
   const downloadAnchor = document.createElement('a');
   const dateStr = new Date().toISOString().split('T')[0];
   downloadAnchor.setAttribute('href', dataStr);
-  downloadAnchor.setAttribute('download', `konekta-backup-${dateStr}.json`);
+  downloadAnchor.setAttribute('download', `aemeath-link-backup-${dateStr}.json`);
   document.body.appendChild(downloadAnchor);
   downloadAnchor.click();
   downloadAnchor.remove();
@@ -1537,7 +1443,6 @@ function importBackupJson(e) {
 
       appState = {
         profile: { ...CLEAN_INITIAL_DATA.profile, ...(importedData.profile || {}) },
-        socials: { ...CLEAN_INITIAL_DATA.socials, ...(importedData.socials || {}) },
         settings: { ...CLEAN_INITIAL_DATA.settings, ...(importedData.settings || {}) },
         links: Array.isArray(importedData.links) ? importedData.links : []
       };
