@@ -406,6 +406,27 @@ async function openOwnerDashboard() {
   applyVisualSettingsOnly();
   renderPublicView();
   setActiveView('profile');
+
+  // Verifica se acabou de retornar da vinculação de conta (Google / Discord)
+  const params = new URLSearchParams(window.location.search);
+  const linkedProvider = params.get('linked');
+  const oauthError = params.get('error_description');
+
+  if (oauthError) {
+    showToast(translateAuthError({ message: oauthError }), 'error');
+    window.history.replaceState({}, document.title, window.location.pathname);
+    openAdminModal('tab-account');
+    return;
+  }
+
+  if (linkedProvider) {
+    const label = linkedProvider === 'google' ? 'Google' : linkedProvider === 'discord' ? 'Discord' : linkedProvider;
+    showToast(`Conta ${label} vinculada com sucesso!`);
+    window.history.replaceState({}, document.title, window.location.pathname);
+    openAdminModal('tab-account');
+    return;
+  }
+
   openAdminModal('tab-links');
 }
 
@@ -640,6 +661,12 @@ function translateAuthError(err) {
   if (msg.includes('User already registered')) return 'Este e-mail já está cadastrado.';
   if (msg.includes('Email not confirmed')) return 'Confirme seu e-mail antes de entrar.';
   if (msg.includes('Password should be at least')) return 'A senha precisa ter pelo menos 6 caracteres.';
+  if (msg.toLowerCase().includes('manual linking is disabled')) {
+    return 'Ative "Enable manual linking" no Supabase (Authentication -> Sign In / Providers) para vincular contas.';
+  }
+  if (msg.toLowerCase().includes('identity is already linked')) {
+    return 'Esta conta Google/Discord já está vinculada a outro usuário.';
+  }
   return msg;
 }
 
@@ -1122,6 +1149,122 @@ function populateAdminFields() {
   applyWallpaper(settings.wallpaper, settings.wallpaperBlur, settings.wallpaperOverlay, false);
 
   updateAccountUrlDisplay();
+  renderConnectedAccounts();
+}
+
+/**
+ * Renderiza os provedores vinculados (Google, Discord, E-mail) e permite conectar/desconectar na mesma conta
+ */
+async function renderConnectedAccounts() {
+  const box = document.getElementById('connectedAccountsBox');
+  const listEl = document.getElementById('identitiesList');
+  const emailEl = document.getElementById('connectedUserEmail');
+  if (!box || !listEl) return;
+
+  if (!currentSession || !isSupabaseConfigured()) {
+    box.style.display = 'none';
+    return;
+  }
+
+  box.style.display = 'flex';
+  if (emailEl) {
+    emailEl.textContent = (currentSession.user && currentSession.user.email) || 'Sem e-mail';
+  }
+
+  listEl.innerHTML = '<p class="helper-text">Carregando contas conectadas...</p>';
+
+  try {
+    const identities = await AuthDB.getUserIdentities();
+    const byProvider = {};
+    identities.forEach(id => {
+      byProvider[id.provider] = id;
+    });
+
+    const canUnlink = identities.length > 1;
+    listEl.innerHTML = '';
+
+    const providersUi = [
+      {
+        key: 'google',
+        label: 'Google',
+        iconClass: 'google',
+        svg: `<svg viewBox="0 0 24 24" width="18" height="18"><path fill="#EA4335" d="M12 5.04c1.94 0 3.51.68 4.75 1.81l3.51-3.51C18.13 1.29 15.32 0 12 0 7.31 0 3.25 2.69 1.28 6.6l4.11 3.19C6.37 6.89 8.96 5.04 12 5.04z"/><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.76 2.91c2.2-2.03 3.66-5.02 3.66-8.73z"/><path fill="#FBBC05" d="M5.39 14.21A7.12 7.12 0 0 1 5.01 12c0-.77.14-1.52.38-2.21L1.28 6.6A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.28 5.4l4.11-3.19z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.76-2.91c-1.08.72-2.45 1.16-4.17 1.16-3.04 0-5.63-1.85-6.61-4.53l-4.11 3.19C3.25 21.31 7.31 24 12 24z"/></svg>`
+      },
+      {
+        key: 'discord',
+        label: 'Discord',
+        iconClass: 'discord',
+        svg: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.929 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.894.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>`
+      }
+    ];
+
+    providersUi.forEach(p => {
+      const identity = byProvider[p.key];
+      const isConnected = Boolean(identity);
+      const subText = isConnected
+        ? ((identity.identity_data && (identity.identity_data.full_name || identity.identity_data.email || identity.identity_data.name)) || 'Conectado')
+        : 'Não conectado';
+
+      const row = document.createElement('div');
+      row.className = 'identity-row';
+      row.innerHTML = `
+        <div class="identity-info">
+          <div class="identity-icon ${p.iconClass}">${p.svg}</div>
+          <div class="identity-meta">
+            <strong>
+              ${p.label}
+              ${isConnected ? '<span class="identity-status-dot" title="Conectado"></span>' : ''}
+            </strong>
+            <span>${escapeHtml(subText)}</span>
+          </div>
+        </div>
+      `;
+
+      const actionBtn = document.createElement('button');
+      actionBtn.type = 'button';
+      actionBtn.className = `btn btn-sm identity-action-btn ${isConnected ? 'btn-secondary' : 'btn-primary'}`;
+
+      if (isConnected) {
+        actionBtn.textContent = 'Desconectar';
+        if (!canUnlink) {
+          actionBtn.disabled = true;
+          actionBtn.style.opacity = '0.45';
+          actionBtn.style.cursor = 'not-allowed';
+          actionBtn.title = 'Conecte outro método antes de desconectar este.';
+        } else {
+          actionBtn.addEventListener('click', async () => {
+            if (!confirm(`Deseja desconectar sua conta ${p.label}?`)) return;
+            try {
+              actionBtn.disabled = true;
+              await AuthDB.unlinkIdentity(identity);
+              showToast(`${p.label} desconectado com sucesso.`);
+              renderConnectedAccounts();
+            } catch (err) {
+              showToast(translateAuthError(err), 'error');
+              actionBtn.disabled = false;
+            }
+          });
+        }
+      } else {
+        actionBtn.textContent = 'Conectar';
+        actionBtn.addEventListener('click', async () => {
+          try {
+            actionBtn.disabled = true;
+            await AuthDB.linkProvider(p.key);
+          } catch (err) {
+            showToast(translateAuthError(err), 'error');
+            actionBtn.disabled = false;
+          }
+        });
+      }
+
+      row.appendChild(actionBtn);
+      listEl.appendChild(row);
+    });
+  } catch (err) {
+    console.error('Erro ao listar contas conectadas:', err);
+    listEl.innerHTML = '<p class="helper-text">Não foi possível carregar as contas conectadas.</p>';
+  }
 }
 
 function updateAvatarPreview(url, name) {

@@ -19,7 +19,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=4">
+  <link rel="stylesheet" href="/css/style.css?v=5">
 </head>
 <body>
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
@@ -279,7 +279,7 @@
         </button>
         <button class="tab-btn" data-tab="tab-account" role="tab" aria-selected="false">
           <i data-lucide="link"></i>
-          <span>Meu Link</span>
+          <span>Conta & Link</span>
         </button>
         <button class="tab-btn" data-tab="tab-backup" role="tab" aria-selected="false">
           <i data-lucide="database"></i>
@@ -531,7 +531,7 @@
           </div>
         </div>
 
-        <!-- ABA 4: MEU LINK (SIMPLIFICADA) -->
+        <!-- ABA 4: CONTA & MEU LINK -->
         <div id="tab-account" class="tab-panel" role="tabpanel">
           <div class="account-panel-wrap">
             <div class="account-card-highlight">
@@ -554,6 +554,26 @@
                 <button type="button" class="btn btn-secondary btn-sm" id="btnOpenQrFromAccount">
                   <i data-lucide="qr-code"></i> Ver QR Code
                 </button>
+              </div>
+            </div>
+
+            <!-- CONTAS CONECTADAS (VINCULAR GOOGLE & DISCORD NA MESMA CONTA) -->
+            <div id="connectedAccountsBox" class="connected-accounts-card" style="display: none;">
+              <div class="section-title-wrap">
+                <div class="badge-icon"><i data-lucide="shield-check"></i></div>
+                <div>
+                  <h4>Contas Conectadas</h4>
+                  <p class="tab-desc">Vincule Google e Discord na mesma conta para entrar com qualquer um deles.</p>
+                </div>
+              </div>
+
+              <div class="connected-email-pill">
+                <i data-lucide="mail"></i>
+                <span id="connectedUserEmail">usuario@email.com</span>
+              </div>
+
+              <div id="identitiesList" class="identities-list">
+                <!-- Preenchido dinamicamente via JS -->
               </div>
             </div>
           </div>
@@ -771,9 +791,9 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Scripts: Ícones, Configuração Supabase, Auth/DB e Aplicação Principal -->
-  <script src="/js/platform-icons.js?v=4"></script>
-  <script src="/js/supabase-config.js?v=4"></script>
-  <script src="/js/auth-db.js?v=4"></script>
-  <script src="/js/app.js?v=4"></script>
+  <script src="/js/platform-icons.js?v=5"></script>
+  <script src="/js/supabase-config.js?v=5"></script>
+  <script src="/js/auth-db.js?v=5"></script>
+  <script src="/js/app.js?v=5"></script>
 </body>
 </html>

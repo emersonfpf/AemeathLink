@@ -182,6 +182,48 @@ const AuthDB = (() => {
     return data.session;
   }
 
+  /**
+   * Lista todas as identidades/provedores vinculados à conta atual (email, google, discord)
+   */
+  async function getUserIdentities() {
+    const client = getSupabaseClient();
+    if (!client) return [];
+    const { data, error } = await client.auth.getUserIdentities();
+    if (error) throw error;
+    return (data && data.identities) ? data.identities : [];
+  }
+
+  /**
+   * Vincula um novo provedor OAuth (Google ou Discord) à conta já logada
+   */
+  async function linkProvider(provider) {
+    const client = getSupabaseClient();
+    if (!client) throw new Error('Supabase não configurado.');
+
+    const base = `${window.location.origin}${window.location.pathname.replace(/\/index\.html$/, '') || '/'}`;
+    const redirectTo = `${base}?linked=${encodeURIComponent(provider)}`;
+
+    const { data, error } = await client.auth.linkIdentity({
+      provider,
+      options: { redirectTo }
+    });
+
+    if (error) throw error;
+    return data;
+  }
+
+  /**
+   * Desvincula um provedor OAuth da conta atual (exige manter ao menos 1 método ativo)
+   */
+  async function unlinkIdentity(identity) {
+    const client = getSupabaseClient();
+    if (!client) throw new Error('Supabase não configurado.');
+
+    const { data, error } = await client.auth.unlinkIdentity(identity);
+    if (error) throw error;
+    return data;
+  }
+
   function onAuthStateChange(callback) {
     const client = getSupabaseClient();
     if (!client) return { data: { subscription: { unsubscribe() {} } } };
@@ -423,6 +465,9 @@ const AuthDB = (() => {
     sendPasswordReset,
     signOut,
     getSession,
+    getUserIdentities,
+    linkProvider,
+    unlinkIdentity,
     onAuthStateChange,
     fetchPublicProfileByUsername,
     fetchOwnerData,
