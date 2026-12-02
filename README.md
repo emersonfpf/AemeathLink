@@ -1,7 +1,7 @@
 # ✦ Aemeath Link
 
 <p align="center">
-  <img src="Aemeath/happy.gif" alt="Aemeath Link" width="96" />
+  <img src="logo/aemeath-banner.webp" alt="Aemeath Link" width="540" />
 </p>
 
 Aplicação web moderna e responsiva para centralização de links com estética **anime / waifu tech**, sistema completo de contas via **Supabase (Auth + PostgreSQL + Storage)**, links públicos exclusivos `/@usuario`, painel lateral em tempo real e galeria integrada de **GIFs animados da Aemeath**.

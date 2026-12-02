@@ -11,13 +11,14 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="✦ Aemeath Link">
   <meta property="og:description" content="Centralize seus links, redes sociais e conteúdos em uma página moderna com temas exclusivos e suporte a GIFs.">
-  <meta property="og:image" content="/Aemeath/happy.gif">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="/logo/aemeath-og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="✦ Aemeath Link">
   <meta name="twitter:description" content="Seu hub moderno de links com estética anime waifu tech.">
+  <meta name="twitter:image" content="/logo/aemeath-og.jpg">
 
-  <link rel="icon" type="image/gif" href="/Aemeath/happy.gif">
-  <link rel="apple-touch-icon" href="/Aemeath/happy.gif">
+  <link rel="icon" type="image/png" href="/logo/aemeath-emblem.png">
+  <link rel="apple-touch-icon" href="/logo/aemeath-emblem.png">
 
   <!-- Google Fonts: Plus Jakarta Sans, Orbitron & Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,7 +32,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=8">
+  <link rel="stylesheet" href="/css/style.css?v=9">
 </head>
 <body>
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
@@ -49,7 +50,7 @@
   <!-- Barra Superior de Controles Rápidos -->
   <header class="top-nav" id="topNav">
     <a href="/" class="brand-chip" id="topBrandBadge" title="Aemeath Link">
-      <span class="brand-sparkle">✦</span>
+      <img src="/logo/aemeath-emblem.png" alt="Aemeath Link" class="brand-logo-emblem">
       <span class="brand-name">Aemeath</span>
       <span class="brand-sub">Link</span>
     </a>
@@ -97,10 +98,10 @@
   <div id="authView" class="auth-wrapper" style="display: none;">
     <section class="auth-card waifu-card">
       <div class="auth-header">
-        <div class="auth-mascot-ring">
-          <img id="authMascotGif" src="/Aemeath/happy.gif" alt="Aemeath" class="auth-mascot-img">
+        <div class="auth-logo-banner-wrap">
+          <img src="/logo/aemeath-banner.webp" alt="Aemeath Link" class="auth-logo-banner">
+          <img id="authMascotGif" src="/Aemeath/happy.gif" alt="Aemeath" class="auth-banner-mascot">
         </div>
-        <h1>Aemeath Link</h1>
         <p>Crie sua conta gratuita e tenha seu próprio endereço para centralizar links, redes e GIFs.</p>
       </div>
 
@@ -252,7 +253,10 @@
           <i data-lucide="copy"></i>
           <span>Copiar link da página</span>
         </button>
-        <p class="branding"><span class="brand-sparkle">✦</span> <strong>Aemeath Link</strong></p>
+        <p class="branding">
+          <img src="/logo/aemeath-emblem.png" alt="" class="footer-logo-emblem">
+          <strong>Aemeath Link</strong>
+        </p>
       </footer>
     </main>
   </div>
@@ -264,7 +268,9 @@
     <div class="modal-dialog modal-dialog-admin">
       <div class="modal-header">
         <div class="modal-title-wrap">
-          <div class="modal-title-icon"><i data-lucide="sliders-horizontal"></i></div>
+          <div class="modal-title-icon modal-logo-icon">
+            <img src="/logo/aemeath-emblem.png" alt="Aemeath Link">
+          </div>
           <div>
             <h2 id="adminTitle">Gerenciar ✦ Aemeath Link</h2>
             <p class="modal-subtitle">Veja as alterações em tempo real ao lado</p>
@@ -895,9 +901,9 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Scripts: Ícones, Configuração Supabase, Auth/DB e Aplicação Principal -->
-  <script src="/js/platform-icons.js?v=8"></script>
-  <script src="/js/supabase-config.js?v=8"></script>
-  <script src="/js/auth-db.js?v=8"></script>
-  <script src="/js/app.js?v=8"></script>
+  <script src="/js/platform-icons.js?v=9"></script>
+  <script src="/js/supabase-config.js?v=9"></script>
+  <script src="/js/auth-db.js?v=9"></script>
+  <script src="/js/app.js?v=9"></script>
 </body>
 </html>

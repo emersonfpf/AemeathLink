@@ -120,7 +120,7 @@ function getRequestedUsernameFromUrl() {
 
   // Ignora subcaminhos internos
   const firstSegment = path.split('/')[0];
-  if (['css', 'js', 'assets', 'aemeath', 'supabase'].includes(firstSegment.toLowerCase())) {
+  if (['css', 'js', 'assets', 'aemeath', 'logo', 'supabase'].includes(firstSegment.toLowerCase())) {
     return null;
   }
 

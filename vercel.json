@@ -2,7 +2,7 @@
   "cleanUrls": true,
   "rewrites": [
     {
-      "source": "/((?!css/|js/|assets/|Aemeath/|supabase/|favicon\\.ico).*)",
+      "source": "/((?!css/|js/|assets/|Aemeath/|logo/|supabase/|favicon\\.ico).*)",
       "destination": "/index.html"
     }
   ],
