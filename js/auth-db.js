@@ -62,11 +62,11 @@ const AuthDB = (() => {
         handle: dbProfile.username || '',
         bio: dbProfile.bio || '',
         avatarUrl: dbProfile.avatar_url || '',
-        avatarFrame: dbProfile.avatar_frame || 'frame-gold',
-        mascotStatus: dbProfile.mascot_status || '🌸 Online'
+        avatarFrame: dbProfile.avatar_frame || 'frame-hologram',
+        mascotStatus: dbProfile.mascot_status || 'gif:happy Online'
       },
       settings: {
-        theme: dbProfile.theme || 'black-gold',
+        theme: dbProfile.theme || 'cyber-neon',
         buttonShape: dbProfile.button_shape || 'rounded-pill',
         wallpaper: dbProfile.wallpaper_url || 'none',
         wallpaperBlur: Number(dbProfile.wallpaper_blur ?? 0),
@@ -345,9 +345,9 @@ const AuthDB = (() => {
       name: state.profile.name || '',
       bio: state.profile.bio || '',
       avatar_url: state.profile.avatarUrl || '',
-      avatar_frame: state.profile.avatarFrame || 'frame-gold',
-      mascot_status: state.profile.mascotStatus || '🌸 Online',
-      theme: state.settings.theme || 'black-gold',
+      avatar_frame: state.profile.avatarFrame || 'frame-hologram',
+      mascot_status: state.profile.mascotStatus || 'gif:happy Online',
+      theme: state.settings.theme || 'cyber-neon',
       button_shape: state.settings.buttonShape || 'rounded-pill',
       wallpaper_url: state.settings.wallpaper || 'none',
       wallpaper_blur: Number(state.settings.wallpaperBlur || 0),

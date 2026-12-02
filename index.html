@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="black-gold">
+<html lang="pt-BR" data-theme="cyber-neon">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Aemeath Link</title>
   <meta name="description" content="Aemeath Link — Centralize seus links, redes e GIFs com estética anime waifu tech e alta performance.">
-  <meta name="theme-color" content="#f59e0b">
+  <meta name="theme-color" content="#06b6d4">
 
   <!-- OpenGraph / Discord / WhatsApp / X Social Preview -->
   <meta property="og:type" content="website">
@@ -31,7 +31,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=7">
+  <link rel="stylesheet" href="/css/style.css?v=8">
 </head>
 <body>
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
@@ -209,7 +209,7 @@
       <!-- Cabeçalho do Perfil -->
       <section class="profile-header">
         <div class="avatar-wrapper">
-          <div class="avatar-ring frame-gold" id="avatarFrameRing">
+          <div class="avatar-ring frame-hologram" id="avatarFrameRing">
             <img id="profileAvatar" src="" alt="Avatar do perfil" class="avatar-img" onerror="this.style.display='none'; document.getElementById('avatarFallback').style.display='flex';">
             <div id="avatarFallback" class="avatar-fallback"></div>
           </div>
@@ -416,21 +416,8 @@
 
               <div class="themes-grid" id="themesGrid">
                 
-                <!-- 1. Golden Darkness -->
-                <div class="theme-card active" data-theme-name="black-gold">
-                  <div class="theme-preview-box preview-black-gold">
-                    <div class="preview-avatar"></div>
-                    <div class="preview-line"></div>
-                    <div class="preview-btn"></div>
-                  </div>
-                  <div class="theme-info">
-                    <strong>Golden Darkness</strong>
-                    <span>✦ Black & Gold metallic glow</span>
-                  </div>
-                </div>
-
-                <!-- 2. Cyber Starlight -->
-                <div class="theme-card" data-theme-name="cyber-neon">
+                <!-- 1. Cyber Starlight (Default) -->
+                <div class="theme-card active" data-theme-name="cyber-neon">
                   <div class="theme-preview-box preview-cyber-neon">
                     <div class="preview-avatar"></div>
                     <div class="preview-line"></div>
@@ -439,6 +426,19 @@
                   <div class="theme-info">
                     <strong>Cyber Starlight</strong>
                     <span>⚡ Neon cyan & magenta tech</span>
+                  </div>
+                </div>
+
+                <!-- 2. Golden Darkness -->
+                <div class="theme-card" data-theme-name="black-gold">
+                  <div class="theme-preview-box preview-black-gold">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Golden Darkness</strong>
+                    <span>✦ Black & Gold metallic glow</span>
                   </div>
                 </div>
 
@@ -895,9 +895,9 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Scripts: Ícones, Configuração Supabase, Auth/DB e Aplicação Principal -->
-  <script src="/js/platform-icons.js?v=7"></script>
-  <script src="/js/supabase-config.js?v=7"></script>
-  <script src="/js/auth-db.js?v=7"></script>
-  <script src="/js/app.js?v=7"></script>
+  <script src="/js/platform-icons.js?v=8"></script>
+  <script src="/js/supabase-config.js?v=8"></script>
+  <script src="/js/auth-db.js?v=8"></script>
+  <script src="/js/app.js?v=8"></script>
 </body>
 </html>

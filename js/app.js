@@ -16,11 +16,11 @@ const CLEAN_INITIAL_DATA = {
     handle: '',
     bio: '',
     avatarUrl: '',
-    avatarFrame: 'frame-gold',
-    mascotStatus: '🌸 Online'
+    avatarFrame: 'frame-hologram',
+    mascotStatus: 'gif:happy Online'
   },
   settings: {
-    theme: 'black-gold',
+    theme: 'cyber-neon',
     buttonShape: 'rounded-pill',
     wallpaper: 'none',
     wallpaperBlur: 0,
@@ -36,11 +36,11 @@ const DEMO_DATA = {
     handle: 'aemeath',
     bio: 'Criador de conteúdo & Waifu Tech ✦ Todos os meus links, lives e projetos em um só lugar ✨',
     avatarUrl: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=350&q=80',
-    avatarFrame: 'frame-gold',
-    mascotStatus: '🌸 Online'
+    avatarFrame: 'frame-hologram',
+    mascotStatus: 'gif:happy Online'
   },
   settings: {
-    theme: 'black-gold',
+    theme: 'cyber-neon',
     buttonShape: 'rounded-pill',
     wallpaper: 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=1200&q=80',
     wallpaperBlur: 4,
@@ -168,7 +168,7 @@ function setActiveView(viewName) {
 
   if (viewName !== 'profile') {
     closeAdminModal(false);
-    document.documentElement.setAttribute('data-theme', 'black-gold');
+    document.documentElement.setAttribute('data-theme', 'cyber-neon');
     clearWallpaperVisual();
   }
 
@@ -803,7 +803,7 @@ function renderPublicView() {
   document.title = profile.handle ? `@${profile.handle} | Aemeath Link` : 'Aemeath Link';
 
   if (avatarFrameRing) {
-    avatarFrameRing.className = `avatar-ring ${profile.avatarFrame || 'frame-gold'}`;
+    avatarFrameRing.className = `avatar-ring ${profile.avatarFrame || 'frame-hologram'}`;
   }
 
   if (mascotBadge) {
@@ -1053,18 +1053,18 @@ function escapeHtml(str) {
 /* ========================================================
    TEMAS (EM INGLÊS) E WALLPAPER (IMAGENS & GIFS)
    ======================================================== */
-const AVAILABLE_THEMES = ['black-gold', 'cyber-neon', 'pastel-sakura', 'dark-modern'];
+const AVAILABLE_THEMES = ['cyber-neon', 'black-gold', 'pastel-sakura', 'dark-modern'];
 
 const THEME_LABELS = {
-  'black-gold': 'Golden Darkness',
   'cyber-neon': 'Cyber Starlight',
+  'black-gold': 'Golden Darkness',
   'pastel-sakura': 'Pastel Sakura',
   'dark-modern': 'Obsidian Glass'
 };
 
 function applyTheme(themeName, shouldSync = true) {
   if (!AVAILABLE_THEMES.includes(themeName)) {
-    themeName = 'black-gold';
+    themeName = 'cyber-neon';
   }
   document.documentElement.setAttribute('data-theme', themeName);
   appState.settings.theme = themeName;
@@ -1353,8 +1353,8 @@ function populateAdminFields() {
     if (bioCharCount) bioCharCount.textContent = (profile.bio || '').length;
   }
   if (inputAvatarUrl) inputAvatarUrl.value = profile.avatarUrl || '';
-  if (selectAvatarFrame) selectAvatarFrame.value = profile.avatarFrame || 'frame-gold';
-  if (selectMascotStatus) selectMascotStatus.value = profile.mascotStatus || '🌸 Online';
+  if (selectAvatarFrame) selectAvatarFrame.value = profile.avatarFrame || 'frame-hologram';
+  if (selectMascotStatus) selectMascotStatus.value = profile.mascotStatus || 'gif:happy Online';
 
   updateAvatarPreview(profile.avatarUrl, profile.name || profile.handle);
 
