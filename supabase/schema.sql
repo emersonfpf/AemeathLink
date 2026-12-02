@@ -186,18 +186,19 @@ create policy "Dono pode excluir links"
   using (auth.uid() = profile_id);
 
 -- 8. SUPABASE STORAGE — BUCKET PÚBLICO PARA AVATARES, WALLPAPERS E GIFS
+-- Nota de segurança: image/svg+xml é bloqueado intencionalmente para evitar XSS via SVG
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'media',
   'media',
   true,
   10485760, -- 10 MB por arquivo (ótimo para GIFs animados!)
-  array['image/gif', 'image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']
+  array['image/gif', 'image/png', 'image/jpeg', 'image/webp']
 )
 on conflict (id) do update set
   public = true,
   file_size_limit = 10485760,
-  allowed_mime_types = array['image/gif', 'image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+  allowed_mime_types = array['image/gif', 'image/png', 'image/jpeg', 'image/webp'];
 
 -- Políticas do Storage (leitura pública, escrita apenas na pasta do próprio usuário)
 drop policy if exists "Leitura pública da mídia" on storage.objects;

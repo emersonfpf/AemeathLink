@@ -19,7 +19,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=5">
+  <link rel="stylesheet" href="/css/style.css?v=6">
 </head>
 <body>
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
@@ -140,8 +140,8 @@
           <input type="email" id="signupEmail" class="input-field" required autocomplete="email" placeholder="voce@email.com">
         </div>
         <div class="form-group">
-          <label for="signupPassword">Senha (mínimo 6 caracteres) *</label>
-          <input type="password" id="signupPassword" class="input-field" required minlength="6" autocomplete="new-password" placeholder="Crie uma senha segura">
+          <label for="signupPassword">Senha (mín. 8 caracteres, letras e números) *</label>
+          <input type="password" id="signupPassword" class="input-field" required minlength="8" autocomplete="new-password" placeholder="Crie uma senha forte">
         </div>
         <button type="submit" id="btnSignupSubmit" class="btn btn-primary full-width">
           <i data-lucide="sparkles"></i> <span>Criar Minha Conta</span>
@@ -323,7 +323,7 @@
                   <label class="btn btn-secondary btn-sm file-upload-btn">
                     <i data-lucide="upload"></i>
                     <span>Escolher arquivo (PNG, JPG, GIF)</span>
-                    <input type="file" id="inputAvatarFile" accept="image/gif,image/png,image/jpeg,image/webp,image/*" style="display: none;">
+                    <input type="file" id="inputAvatarFile" accept="image/gif,image/png,image/jpeg,image/webp" style="display: none;">
                   </label>
                 </div>
               </div>
@@ -487,7 +487,7 @@
                   <label><i data-lucide="upload"></i> Upload (Img / GIF)</label>
                   <label class="btn btn-secondary btn-sm file-upload-btn">
                     <i data-lucide="image-plus"></i> Arquivo
-                    <input type="file" id="inputWallpaperFile" accept="image/gif,image/png,image/jpeg,image/webp,image/*" style="display: none;">
+                    <input type="file" id="inputWallpaperFile" accept="image/gif,image/png,image/jpeg,image/webp" style="display: none;">
                   </label>
                 </div>
               </div>
@@ -574,6 +574,41 @@
 
               <div id="identitiesList" class="identities-list">
                 <!-- Preenchido dinamicamente via JS -->
+              </div>
+            </div>
+
+            <!-- SEGURANÇA, ALTERAR SENHA E EXCLUSÃO DE CONTA -->
+            <div id="securitySettingsBox" class="connected-accounts-card" style="display: none;">
+              <div class="section-title-wrap">
+                <div class="badge-icon"><i data-lucide="lock"></i></div>
+                <div>
+                  <h4>Segurança & Senha</h4>
+                  <p class="tab-desc">Altere sua senha ou defina uma senha caso tenha entrado via Google/Discord.</p>
+                </div>
+              </div>
+
+              <form id="changePasswordForm" class="auth-form">
+                <div class="form-group">
+                  <label for="newAccountPassword">Nova Senha (mín. 8 caracteres, letras e números)</label>
+                  <input type="password" id="newAccountPassword" class="input-field" required minlength="8" autocomplete="new-password" placeholder="Digite a nova senha">
+                </div>
+                <div class="form-group">
+                  <label for="confirmAccountPassword">Confirmar Nova Senha</label>
+                  <input type="password" id="confirmAccountPassword" class="input-field" required minlength="8" autocomplete="new-password" placeholder="Repita a nova senha">
+                </div>
+                <button type="submit" id="btnSaveNewPassword" class="btn btn-secondary btn-sm full-width">
+                  <i data-lucide="key-round"></i> Atualizar Senha
+                </button>
+              </form>
+
+              <div class="danger-zone" style="margin-top: 8px; padding: 14px;">
+                <div class="danger-info">
+                  <h4 style="color: #f87171;">Excluir Conta Permanentemente</h4>
+                  <p>Remove sua conta, perfil e todos os links sem possibilidade de recuperação.</p>
+                </div>
+                <button type="button" id="btnDeleteAccount" class="btn btn-danger btn-sm">
+                  <i data-lucide="trash-2"></i> Excluir Conta
+                </button>
               </div>
             </div>
           </div>
@@ -695,7 +730,7 @@
             <label class="btn btn-secondary btn-sm file-upload-btn" title="Enviar Imagem ou GIF como ícone">
               <i data-lucide="image-plus"></i>
               <span>GIF/Img</span>
-              <input type="file" id="linkInputIconFile" accept="image/gif,image/png,image/jpeg,image/webp,image/*" style="display: none;">
+              <input type="file" id="linkInputIconFile" accept="image/gif,image/png,image/jpeg,image/webp" style="display: none;">
             </label>
           </div>
           <div class="emoji-presets" style="margin-top: 6px;">
@@ -787,13 +822,47 @@
     </div>
   </div>
 
+  <!-- ============================================== -->
+  <!-- MODAL: REDEFINIR SENHA (LINK DO E-MAIL)        -->
+  <!-- ============================================== -->
+  <div id="passwordResetModal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-labelledby="passwordResetTitle">
+    <div class="modal-dialog modal-dialog-sm">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-title-icon"><i data-lucide="key-round"></i></div>
+          <div>
+            <h3 id="passwordResetTitle">Definir Nova Senha</h3>
+            <p class="modal-subtitle">Escolha uma senha forte para recuperar o acesso à sua conta</p>
+          </div>
+        </div>
+        <button class="modal-close-btn" id="closePasswordResetBtn" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <form id="passwordResetForm" class="modal-body auth-form">
+        <div class="form-group">
+          <label for="recoveryNewPassword">Nova Senha (mín. 8 caracteres, letras e números) *</label>
+          <input type="password" id="recoveryNewPassword" class="input-field" required minlength="8" autocomplete="new-password" placeholder="Digite sua nova senha">
+        </div>
+        <div class="form-group">
+          <label for="recoveryConfirmPassword">Confirmar Nova Senha *</label>
+          <input type="password" id="recoveryConfirmPassword" class="input-field" required minlength="8" autocomplete="new-password" placeholder="Repita sua nova senha">
+        </div>
+        <button type="submit" id="btnSubmitPasswordReset" class="btn btn-primary full-width">
+          <i data-lucide="check"></i> Salvar Nova Senha
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- Container de Notificações Toast no Canto Inferior Esquerdo -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Scripts: Ícones, Configuração Supabase, Auth/DB e Aplicação Principal -->
-  <script src="/js/platform-icons.js?v=5"></script>
-  <script src="/js/supabase-config.js?v=5"></script>
-  <script src="/js/auth-db.js?v=5"></script>
-  <script src="/js/app.js?v=5"></script>
+  <script src="/js/platform-icons.js?v=6"></script>
+  <script src="/js/supabase-config.js?v=6"></script>
+  <script src="/js/auth-db.js?v=6"></script>
+  <script src="/js/app.js?v=6"></script>
 </body>
 </html>

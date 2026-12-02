@@ -304,8 +304,17 @@ async function bootstrapApp() {
         authBootstrapped = true;
         AuthDB.onAuthStateChange(async (event, session) => {
           currentSession = session;
-          if (event === 'SIGNED_IN' && !viewingUsername) {
+          if (event === 'PASSWORD_RECOVERY') {
+            if (!viewingUsername) {
+              await openOwnerDashboard();
+            }
+            openPasswordResetModal();
+          } else if (event === 'SIGNED_IN' && !viewingUsername) {
             await openOwnerDashboard();
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('recovery') === '1') {
+              openPasswordResetModal();
+            }
           } else if (event === 'SIGNED_OUT') {
             isOwnerViewing = false;
             isLocalFallbackMode = false;
@@ -563,6 +572,12 @@ function initAuthHandlers() {
       const password = document.getElementById('signupPassword').value;
       const btn = document.getElementById('btnSignupSubmit');
 
+      const pwdCheck = AuthDB.validatePasswordStrength(password);
+      if (!pwdCheck.valid) {
+        showToast(pwdCheck.message, 'error');
+        return;
+      }
+
       try {
         if (btn) btn.disabled = true;
         const result = await AuthDB.signUpWithEmail(email, password, username);
@@ -595,9 +610,91 @@ function initAuthHandlers() {
 
       try {
         await AuthDB.sendPasswordReset(email);
-        showToast('Link de redefinição enviado para o seu e-mail!');
+        showToast('Link de redefinição enviado! Verifique sua caixa de entrada e spam.');
       } catch (err) {
         showToast(translateAuthError(err), 'error');
+      }
+    });
+  }
+
+  // Modal de Redefinição de Senha (ao clicar no link recebido por e-mail)
+  const closePasswordResetBtn = document.getElementById('closePasswordResetBtn');
+  if (closePasswordResetBtn) closePasswordResetBtn.addEventListener('click', closePasswordResetModal);
+
+  const passwordResetForm = document.getElementById('passwordResetForm');
+  if (passwordResetForm) {
+    passwordResetForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const newPwd = document.getElementById('recoveryNewPassword').value;
+      const confirmPwd = document.getElementById('recoveryConfirmPassword').value;
+      const btn = document.getElementById('btnSubmitPasswordReset');
+
+      if (newPwd !== confirmPwd) {
+        showToast('As senhas não conferem.', 'error');
+        return;
+      }
+
+      try {
+        if (btn) btn.disabled = true;
+        await AuthDB.updatePassword(newPwd);
+        passwordResetForm.reset();
+        closePasswordResetModal();
+        window.history.replaceState({}, document.title, window.location.pathname);
+        showToast('Nova senha definida com sucesso!');
+      } catch (err) {
+        showToast(translateAuthError(err), 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
+
+  // Alterar / Definir Senha dentro da aba Conta & Link
+  const changePasswordForm = document.getElementById('changePasswordForm');
+  if (changePasswordForm) {
+    changePasswordForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const newPwd = document.getElementById('newAccountPassword').value;
+      const confirmPwd = document.getElementById('confirmAccountPassword').value;
+      const btn = document.getElementById('btnSaveNewPassword');
+
+      if (newPwd !== confirmPwd) {
+        showToast('As senhas não conferem.', 'error');
+        return;
+      }
+
+      try {
+        if (btn) btn.disabled = true;
+        await AuthDB.updatePassword(newPwd);
+        changePasswordForm.reset();
+        showToast('Senha atualizada com sucesso!');
+      } catch (err) {
+        showToast(translateAuthError(err), 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
+
+  // Excluir Conta Permanentemente (com confirmação digitada)
+  const btnDeleteAccount = document.getElementById('btnDeleteAccount');
+  if (btnDeleteAccount) {
+    btnDeleteAccount.addEventListener('click', async () => {
+      const confirmation = prompt('ATENÇÃO: Esta ação apaga sua conta, perfil e todos os links permanentemente.\n\nDigite EXCLUIR para confirmar:');
+      if (confirmation !== 'EXCLUIR') {
+        if (confirmation !== null) showToast('Exclusão cancelada.', 'error');
+        return;
+      }
+
+      try {
+        btnDeleteAccount.disabled = true;
+        await AuthDB.deleteOwnAccount();
+        localStorage.removeItem(STORAGE_KEY);
+        showToast('Sua conta foi excluída permanentemente.');
+        window.location.href = '/';
+      } catch (err) {
+        showToast(translateAuthError(err), 'error');
+        btnDeleteAccount.disabled = false;
       }
     });
   }
@@ -718,8 +815,9 @@ function renderPublicView() {
   const initials = getInitials(profile.name || profile.handle || 'AL');
   if (avatarFallbackEl) avatarFallbackEl.textContent = initials;
 
-  if (profile.avatarUrl && profile.avatarUrl.trim() !== '') {
-    profileAvatarEl.src = profile.avatarUrl;
+  const safeAvatar = sanitizeImageUrl(profile.avatarUrl);
+  if (safeAvatar) {
+    profileAvatarEl.src = safeAvatar;
     profileAvatarEl.style.display = 'block';
     avatarFallbackEl.style.display = 'none';
   } else {
@@ -828,34 +926,97 @@ function isUuid(str) {
   return typeof str === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
 }
 
+function openPasswordResetModal() {
+  const modal = document.getElementById('passwordResetModal');
+  if (!modal) return;
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden', 'false');
+  refreshLucideIcons();
+}
+
+function closePasswordResetModal() {
+  const modal = document.getElementById('passwordResetModal');
+  if (!modal) return;
+  modal.classList.remove('open');
+  modal.setAttribute('aria-hidden', 'true');
+}
+
+/**
+ * Sanitiza URLs de navegação — permite apenas http, https, mailto e tel (bloqueia javascript:, data:, etc.)
+ */
 function formatUrl(url) {
-  if (!url) return '#';
-  url = url.trim();
-  if (!/^https?:\/\//i.test(url) && !url.startsWith('mailto:') && !url.startsWith('tel:')) {
-    return 'https://' + url;
+  if (!url || typeof url !== 'string') return '#';
+  let trimmed = url.trim();
+  if (!trimmed) return '#';
+
+  // Bloqueia explicitamente protocolos perigosos
+  if (/^(javascript|data|vbscript|file):/i.test(trimmed)) {
+    return '#';
   }
-  return url;
+
+  if (!/^(https?:\/\/|mailto:|tel:)/i.test(trimmed)) {
+    trimmed = 'https://' + trimmed;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (['http:', 'https:', 'mailto:', 'tel:'].includes(parsed.protocol)) {
+      return parsed.href;
+    }
+  } catch (_) {
+    return '#';
+  }
+  return '#';
+}
+
+/**
+ * Sanitiza URLs de imagens/GIFs — bloqueia javascript: e data:image/svg+xml (previne XSS via SVG)
+ */
+function sanitizeImageUrl(url) {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed || trimmed === 'none') return '';
+
+  // Permite data URI apenas para formatos raster/animados seguros (NUNCA svg+xml)
+  if (/^data:image\/(png|jpeg|jpg|gif|webp);base64,[a-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href;
+    }
+  } catch (_) {
+    return '';
+  }
+  return '';
 }
 
 function formatIconHtml(icon) {
-  if (!icon || icon.trim() === '') {
+  if (!icon || typeof icon !== 'string' || icon.trim() === '') {
     return '<i data-lucide="link"></i>';
   }
   icon = icon.trim();
 
-  if (/^(https?:\/\/|data:image\/)/i.test(icon)) {
-    return `<img src="${escapeHtml(icon)}" alt="" class="link-icon-img">`;
+  // 1. Imagem / GIF seguro (URL ou DataURL raster)
+  const safeImg = sanitizeImageUrl(icon);
+  if (safeImg) {
+    return `<img src="${escapeHtml(safeImg)}" alt="" class="link-icon-img">`;
   }
 
+  // 2. SVG oficial do catálogo interno confiável
   if (typeof PLATFORM_ICONS !== 'undefined' && PLATFORM_ICONS[icon.toLowerCase()]) {
     return PLATFORM_ICONS[icon.toLowerCase()].svg;
   }
 
-  if (/\p{Extended_Pictographic}/u.test(icon) || icon.length <= 2) {
-    return `<span class="emoji-icon">${icon}</span>`;
+  // 3. Nome de ícone Lucide estritamente validado (apenas a-z, 0-9 e hífen)
+  if (/^[a-z0-9-]{2,30}$/i.test(icon)) {
+    return `<i data-lucide="${escapeHtml(icon.toLowerCase())}"></i>`;
   }
 
-  return `<i data-lucide="${escapeHtml(icon.toLowerCase())}"></i>`;
+  // 4. Emoji / texto curto SEMPRE escapado contra XSS
+  return `<span class="emoji-icon">${escapeHtml(icon.slice(0, 8))}</span>`;
 }
 
 function escapeHtml(str) {
@@ -938,9 +1099,11 @@ function applyWallpaper(wallpaperUrl, blur = 0, overlay = 40, shouldSync = true,
     card.classList.toggle('active', card.dataset.wp === wallpaperUrl);
   });
 
-  if (wallpaperUrl && wallpaperUrl !== 'none' && wallpaperUrl.trim() !== '') {
+  const safeWp = sanitizeImageUrl(wallpaperUrl);
+  if (safeWp) {
     if (layer) {
-      layer.style.backgroundImage = `url('${wallpaperUrl}')`;
+      const cssSafe = safeWp.replace(/["'()\\\n\r]/g, '');
+      layer.style.backgroundImage = `url("${cssSafe}")`;
       layer.style.filter = `blur(${appState.settings.wallpaperBlur}px)`;
       layer.classList.add('active');
     }
@@ -1157,16 +1320,19 @@ function populateAdminFields() {
  */
 async function renderConnectedAccounts() {
   const box = document.getElementById('connectedAccountsBox');
+  const secBox = document.getElementById('securitySettingsBox');
   const listEl = document.getElementById('identitiesList');
   const emailEl = document.getElementById('connectedUserEmail');
   if (!box || !listEl) return;
 
   if (!currentSession || !isSupabaseConfigured()) {
     box.style.display = 'none';
+    if (secBox) secBox.style.display = 'none';
     return;
   }
 
   box.style.display = 'flex';
+  if (secBox) secBox.style.display = 'flex';
   if (emailEl) {
     emailEl.textContent = (currentSession.user && currentSession.user.email) || 'Sem e-mail';
   }
@@ -1273,8 +1439,9 @@ function updateAvatarPreview(url, name) {
   if (!img || !fallback) return;
 
   fallback.textContent = getInitials(name || 'AL');
-  if (url && url.trim() !== '') {
-    img.src = url;
+  const safeImg = sanitizeImageUrl(url);
+  if (safeImg) {
+    img.src = safeImg;
     img.style.display = 'block';
     fallback.style.display = 'none';
   } else {

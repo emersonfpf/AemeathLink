@@ -37,6 +37,7 @@ function getSupabaseClient() {
       SUPABASE_CONFIG.anonKey,
       {
         auth: {
+          flowType: 'pkce',
           autoRefreshToken: true,
           persistSession: true,
           detectSessionInUrl: true

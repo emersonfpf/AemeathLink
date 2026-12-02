@@ -36,6 +36,22 @@ const AuthDB = (() => {
   }
 
   /**
+   * Valida força mínima da senha (8+ caracteres, pelo menos 1 letra e 1 número)
+   */
+  function validatePasswordStrength(password) {
+    if (!password || password.length < 8) {
+      return { valid: false, message: 'A senha precisa ter no mínimo 8 caracteres.' };
+    }
+    if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
+      return { valid: false, message: 'A senha deve conter pelo menos 1 letra e 1 número.' };
+    }
+    if (password.length > 128) {
+      return { valid: false, message: 'A senha pode ter no máximo 128 caracteres.' };
+    }
+    return { valid: true, message: '' };
+  }
+
+  /**
    * Mapeia linha do PostgreSQL (snake_case) para o estado da UI (camelCase)
    */
   function mapDbToState(dbProfile, dbLinks = []) {
@@ -162,9 +178,36 @@ const AuthDB = (() => {
     if (!client) throw new Error('Supabase não configurado.');
 
     const { error } = await client.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/`
+      redirectTo: `${window.location.origin}/?recovery=1`
     });
     if (error) throw error;
+  }
+
+  /**
+   * Atualiza ou define a senha do usuário atual (usado no Reset de Senha e na aba Conta)
+   */
+  async function updatePassword(newPassword) {
+    const client = getSupabaseClient();
+    if (!client) throw new Error('Supabase não configurado.');
+
+    const check = validatePasswordStrength(newPassword);
+    if (!check.valid) throw new Error(check.message);
+
+    const { data, error } = await client.auth.updateUser({ password: newPassword });
+    if (error) throw error;
+    return data;
+  }
+
+  /**
+   * Exclui permanentemente a conta e todos os dados do usuário logado (LGPD/GDPR)
+   */
+  async function deleteOwnAccount() {
+    const client = getSupabaseClient();
+    if (!client) throw new Error('Supabase não configurado.');
+
+    const { error } = await client.rpc('delete_own_account');
+    if (error) throw error;
+    await client.auth.signOut();
   }
 
   async function signOut() {
@@ -430,15 +473,22 @@ const AuthDB = (() => {
 
   /* ======================== STORAGE (AVATAR, WALLPAPER E GIFS) ======================== */
 
+  const ALLOWED_MEDIA_MIME = ['image/gif', 'image/png', 'image/jpeg', 'image/webp'];
+
   async function uploadMedia(userId, file, folder = 'general') {
     const client = getSupabaseClient();
     if (!client || !userId || !file) return null;
+
+    if (!ALLOWED_MEDIA_MIME.includes(file.type)) {
+      throw new Error('Formato não permitido. Envie apenas PNG, JPG, WebP ou GIF.');
+    }
 
     if (file.size > 10 * 1024 * 1024) {
       throw new Error('O arquivo deve ter no máximo 10MB.');
     }
 
-    const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const extMap = { 'image/gif': 'gif', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+    const ext = extMap[file.type] || 'png';
     const filePath = `${userId}/${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
     const { error: uploadErr } = await client.storage
@@ -458,11 +508,14 @@ const AuthDB = (() => {
   return {
     sanitizeUsername,
     validateUsername,
+    validatePasswordStrength,
     checkUsernameAvailable,
     signUpWithEmail,
     signInWithEmail,
     signInWithOAuth,
     sendPasswordReset,
+    updatePassword,
+    deleteOwnAccount,
     signOut,
     getSession,
     getUserIdentities,
