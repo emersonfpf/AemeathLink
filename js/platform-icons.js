@@ -271,3 +271,28 @@ function normalizePlatformInput(platformKey, input) {
   }
   return `https://${str}`;
 }
+
+/**
+ * CATÁLOGO OFICIAL DE STICKERS ANIMADOS AEMEATH (GIFs em /Aemeath/)
+ */
+const AEMEATH_STICKERS = [
+  { key: 'happy', label: 'Happy', path: '/Aemeath/happy.gif' },
+  { key: 'festive', label: 'Festive', path: '/Aemeath/festive.gif' },
+  { key: 'love2', label: 'Love', path: '/Aemeath/love2.gif' },
+  { key: 'discord', label: 'Discord', path: '/Aemeath/discord.gif' },
+  { key: 'keyboard', label: 'Typing', path: '/Aemeath/keyboard.gif' },
+  { key: 'notification', label: 'Alert', path: '/Aemeath/notification.gif' },
+  { key: 'money', label: 'Money', path: '/Aemeath/money.gif' },
+  { key: 'cake', label: 'Cake', path: '/Aemeath/cake.gif' },
+  { key: 'score', label: 'Score', path: '/Aemeath/score.gif' },
+  { key: 'agree', label: 'Agree', path: '/Aemeath/agree.gif' },
+  { key: 'notepad', label: 'Notes', path: '/Aemeath/notepad.gif' },
+  { key: 'surprise', label: 'Surprise', path: '/Aemeath/surprise.gif' },
+  { key: 'exclamation', label: 'Exclaim', path: '/Aemeath/exclamation.gif' },
+  { key: 'doubt', label: 'Doubt', path: '/Aemeath/doubt.gif' },
+  { key: 'angry', label: 'Angry', path: '/Aemeath/angry.gif' },
+  { key: 'exhausted', label: 'Tired', path: '/Aemeath/exhausted.gif' },
+  { key: 'dead', label: 'AFK', path: '/Aemeath/dead.gif' },
+  { key: 'love', label: 'Love HD', path: '/Aemeath/love.gif' }
+];
+

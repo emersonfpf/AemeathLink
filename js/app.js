@@ -120,7 +120,7 @@ function getRequestedUsernameFromUrl() {
 
   // Ignora subcaminhos internos
   const firstSegment = path.split('/')[0];
-  if (['css', 'js', 'assets', 'supabase'].includes(firstSegment.toLowerCase())) {
+  if (['css', 'js', 'assets', 'aemeath', 'supabase'].includes(firstSegment.toLowerCase())) {
     return null;
   }
 
@@ -285,6 +285,7 @@ function syncProfileSettings(debounced = false) {
    ======================================================== */
 document.addEventListener('DOMContentLoaded', () => {
   renderPlatformPicker();
+  renderAemeathStickerPicker();
   initEventHandlers();
   initAuthHandlers();
   bootstrapApp();
@@ -462,6 +463,7 @@ function refreshLucideIcons() {
 function switchAuthMode(mode) {
   const loginForm = document.getElementById('loginForm');
   const signupForm = document.getElementById('signupForm');
+  const authMascot = document.getElementById('authMascotGif');
   document.querySelectorAll('.auth-tab-btn').forEach(btn => {
     const active = btn.dataset.authMode === mode;
     btn.classList.toggle('active', active);
@@ -469,6 +471,9 @@ function switchAuthMode(mode) {
   });
   if (loginForm) loginForm.style.display = mode === 'login' ? 'flex' : 'none';
   if (signupForm) signupForm.style.display = mode === 'signup' ? 'flex' : 'none';
+  if (authMascot) {
+    authMascot.src = mode === 'signup' ? '/Aemeath/festive.gif' : '/Aemeath/happy.gif';
+  }
 }
 
 function triggerUsernameCheck(rawVal) {
@@ -805,8 +810,19 @@ function renderPublicView() {
     if (profile.mascotStatus && profile.mascotStatus !== 'none') {
       mascotBadge.style.display = 'flex';
       const parts = profile.mascotStatus.split(' ');
-      if (mascotBadgeEmoji) mascotBadgeEmoji.textContent = parts[0] || '🌸';
-      if (mascotBadgeLabel) mascotBadgeLabel.textContent = parts.slice(1).join(' ') || 'Online';
+      const firstToken = parts[0] || '🌸';
+      const labelText = parts.slice(1).join(' ') || 'Online';
+
+      if (firstToken.startsWith('gif:')) {
+        const gifKey = firstToken.slice(4).replace(/[^a-z0-9_-]/gi, '');
+        const safeGifPath = `/Aemeath/${gifKey}.gif`;
+        if (mascotBadgeEmoji) {
+          mascotBadgeEmoji.innerHTML = `<img src="${escapeHtml(safeGifPath)}" alt="" class="mascot-badge-gif">`;
+        }
+      } else if (mascotBadgeEmoji) {
+        mascotBadgeEmoji.textContent = firstToken;
+      }
+      if (mascotBadgeLabel) mascotBadgeLabel.textContent = labelText;
     } else {
       mascotBadge.style.display = 'none';
     }
@@ -976,6 +992,11 @@ function sanitizeImageUrl(url) {
   if (!url || typeof url !== 'string') return '';
   const trimmed = url.trim();
   if (!trimmed || trimmed === 'none') return '';
+
+  // Permite stickers oficiais internos em /Aemeath/*.gif
+  if (/^\/Aemeath\/[a-z0-9_-]+\.gif$/i.test(trimmed)) {
+    return trimmed;
+  }
 
   // Permite data URI apenas para formatos raster/animados seguros (NUNCA svg+xml)
   if (/^data:image\/(png|jpeg|jpg|gif|webp);base64,[a-z0-9+/=]+$/i.test(trimmed)) {
@@ -1169,6 +1190,36 @@ function renderPlatformPicker() {
     btn.addEventListener('click', () => selectPlatform(key));
     container.appendChild(btn);
   }
+}
+
+/**
+ * Renderiza a galeria de 18 stickers animados Aemeath (GIF) para escolher como ícone de link
+ */
+function renderAemeathStickerPicker() {
+  const container = document.getElementById('aemeathStickerPicker');
+  if (!container || typeof AEMEATH_STICKERS === 'undefined') return;
+  container.innerHTML = '';
+
+  AEMEATH_STICKERS.forEach(sticker => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sticker-pick-btn';
+    btn.dataset.stickerPath = sticker.path;
+    btn.title = `Aemeath: ${sticker.label}`;
+    btn.innerHTML = `<img src="${escapeHtml(sticker.path)}" alt="${escapeHtml(sticker.label)}" loading="lazy">`;
+
+    btn.addEventListener('click', () => {
+      const iconInput = document.getElementById('linkInputIcon');
+      if (iconInput) iconInput.value = sticker.path;
+      updateLinkIconMiniPreview(sticker.path);
+      document.querySelectorAll('.platform-btn-pick').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.sticker-pick-btn').forEach(s => {
+        s.classList.toggle('active', s.dataset.stickerPath === sticker.path);
+      });
+    });
+
+    container.appendChild(btn);
+  });
 }
 
 function selectPlatform(platformKey) {
@@ -1665,6 +1716,7 @@ function openLinkEditModal(linkId = null) {
   updateLinkIconMiniPreview('');
 
   document.querySelectorAll('.platform-btn-pick').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.sticker-pick-btn').forEach(s => s.classList.remove('active'));
 
   if (linkId) {
     const link = appState.links.find(l => l.id === linkId);
@@ -1683,6 +1735,9 @@ function openLinkEditModal(linkId = null) {
       selectPlatform(link.icon.toLowerCase());
     } else {
       updateLinkIconMiniPreview(link.icon || '');
+      document.querySelectorAll('.sticker-pick-btn').forEach(s => {
+        s.classList.toggle('active', s.dataset.stickerPath === link.icon);
+      });
     }
     updateResolvedPreview();
   } else {

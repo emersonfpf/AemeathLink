@@ -4,8 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Aemeath Link</title>
-  <meta name="description" content="Aemeath Link — Centralize seus links e conteúdos com estética moderna anime waifu tech e alta performance.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✦</text></svg>">
+  <meta name="description" content="Aemeath Link — Centralize seus links, redes e GIFs com estética anime waifu tech e alta performance.">
+  <meta name="theme-color" content="#f59e0b">
+
+  <!-- OpenGraph / Discord / WhatsApp / X Social Preview -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="✦ Aemeath Link">
+  <meta property="og:description" content="Centralize seus links, redes sociais e conteúdos em uma página moderna com temas exclusivos e suporte a GIFs.">
+  <meta property="og:image" content="/Aemeath/happy.gif">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="✦ Aemeath Link">
+  <meta name="twitter:description" content="Seu hub moderno de links com estética anime waifu tech.">
+
+  <link rel="icon" type="image/gif" href="/Aemeath/happy.gif">
+  <link rel="apple-touch-icon" href="/Aemeath/happy.gif">
 
   <!-- Google Fonts: Plus Jakarta Sans, Orbitron & Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +31,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=6">
+  <link rel="stylesheet" href="/css/style.css?v=7">
 </head>
 <body>
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
@@ -74,6 +86,7 @@
 
   <!-- Tela de Carregamento Inicial -->
   <div id="loadingView" class="state-screen" style="display: flex;">
+    <img src="/Aemeath/keyboard.gif" alt="Aemeath carregando" class="mascot-hero-gif mascot-hero-sm">
     <div class="loading-spinner"></div>
     <p class="loading-text">Carregando <strong>Aemeath Link</strong>...</p>
   </div>
@@ -84,7 +97,9 @@
   <div id="authView" class="auth-wrapper" style="display: none;">
     <section class="auth-card waifu-card">
       <div class="auth-header">
-        <div class="auth-logo-mark">✦</div>
+        <div class="auth-mascot-ring">
+          <img id="authMascotGif" src="/Aemeath/happy.gif" alt="Aemeath" class="auth-mascot-img">
+        </div>
         <h1>Aemeath Link</h1>
         <p>Crie sua conta gratuita e tenha seu próprio endereço para centralizar links, redes e GIFs.</p>
       </div>
@@ -171,7 +186,9 @@
   <!-- ============================================== -->
   <div id="notFoundView" class="auth-wrapper" style="display: none;">
     <section class="auth-card waifu-card not-found-card">
-      <div class="auth-logo-mark">?</div>
+      <div class="auth-mascot-ring">
+        <img src="/Aemeath/doubt.gif" alt="Aemeath em dúvida" class="auth-mascot-img">
+      </div>
       <h2>Perfil <span id="notFoundHandle">@usuario</span> não encontrado</h2>
       <p>Esse endereço ainda está livre no <strong>Aemeath Link</strong>! Quer garantir esse nome para você?</p>
       <div class="not-found-actions">
@@ -220,7 +237,7 @@
 
         <!-- Mensagem de Lista Vazia -->
         <div id="emptyLinksState" class="empty-state">
-          <div class="empty-icon"><i data-lucide="sparkles"></i></div>
+          <img src="/Aemeath/notepad.gif" alt="Aemeath anotando" class="mascot-empty-gif" loading="lazy">
           <h3>Página Pronta para Personalizar!</h3>
           <p>Adicione seus links (digite apenas <code>@usuario</code> ou <code>/canal</code>), foto, GIFs e temas no painel lateral.</p>
           <button class="btn btn-primary" onclick="openAdminModal('tab-links')" style="margin-top: 14px;">
@@ -344,11 +361,22 @@
             <div class="form-group">
               <label for="selectMascotStatus"><i data-lucide="smile"></i> Badge de Status / Mascote</label>
               <select id="selectMascotStatus" class="input-field">
-                <option value="🌸 Online">🌸 Online</option>
-                <option value="🎮 Ao Vivo">🎮 Ao Vivo / Streaming</option>
-                <option value="✦ Holo-AI">✦ Holo-AI</option>
-                <option value="⚡ Criando">⚡ Criando</option>
-                <option value="💤 AFK">💤 AFK</option>
+                <optgroup label="✦ Mascotes Aemeath (GIF Animado)">
+                  <option value="gif:happy Online">Aemeath Happy — Online</option>
+                  <option value="gif:festive Ao Vivo">Aemeath Festive — Ao Vivo</option>
+                  <option value="gif:keyboard Criando">Aemeath Typing — Criando</option>
+                  <option value="gif:discord No Discord">Aemeath Discord — No Discord</option>
+                  <option value="gif:love2 Com Amor">Aemeath Love — Com Amor</option>
+                  <option value="gif:money Apoio">Aemeath Money — Loja / Apoio</option>
+                  <option value="gif:dead AFK">Aemeath AFK — Offline</option>
+                </optgroup>
+                <optgroup label="Emojis Clássicos">
+                  <option value="🌸 Online">🌸 Online</option>
+                  <option value="🎮 Ao Vivo">🎮 Ao Vivo / Streaming</option>
+                  <option value="✦ Holo-AI">✦ Holo-AI</option>
+                  <option value="⚡ Criando">⚡ Criando</option>
+                  <option value="💤 AFK">💤 AFK</option>
+                </optgroup>
                 <option value="none">Ocultar Badge</option>
               </select>
             </div>
@@ -741,6 +769,13 @@
             <button type="button" class="preset-emoji" data-emoji="🔥">🔥</button>
             <button type="button" class="preset-emoji" data-emoji="🎮">🎮</button>
           </div>
+          <!-- Galeria de Stickers Animados Aemeath (GIF) -->
+          <div class="aemeath-stickers-wrap">
+            <span class="helper-text">✦ Stickers Aemeath (clique para usar como ícone animado):</span>
+            <div id="aemeathStickerPicker" class="aemeath-sticker-picker">
+              <!-- Preenchido dinamicamente a partir de AEMEATH_STICKERS -->
+            </div>
+          </div>
         </div>
 
         <!-- Card Raro / Destaque Especial -->
@@ -860,9 +895,9 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Scripts: Ícones, Configuração Supabase, Auth/DB e Aplicação Principal -->
-  <script src="/js/platform-icons.js?v=6"></script>
-  <script src="/js/supabase-config.js?v=6"></script>
-  <script src="/js/auth-db.js?v=6"></script>
-  <script src="/js/app.js?v=6"></script>
+  <script src="/js/platform-icons.js?v=7"></script>
+  <script src="/js/supabase-config.js?v=7"></script>
+  <script src="/js/auth-db.js?v=7"></script>
+  <script src="/js/app.js?v=7"></script>
 </body>
 </html>
