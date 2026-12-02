@@ -103,6 +103,7 @@ let viewingUsername = null;
 let profileSyncTimer = null;
 let usernameCheckTimer = null;
 let authBootstrapped = false;
+let loadedDashboardUserId = null;
 
 /* ========================================================
    ROTEAMENTO: EXTRAI @USUARIO DA URL (/@user OU ?u=user)
@@ -305,18 +306,24 @@ async function bootstrapApp() {
         authBootstrapped = true;
         AuthDB.onAuthStateChange(async (event, session) => {
           currentSession = session;
+          const uid = session && session.user ? session.user.id : null;
+
           if (event === 'PASSWORD_RECOVERY') {
-            if (!viewingUsername) {
+            if (!viewingUsername && loadedDashboardUserId !== uid) {
               await openOwnerDashboard();
             }
             openPasswordResetModal();
           } else if (event === 'SIGNED_IN' && !viewingUsername) {
-            await openOwnerDashboard();
+            // Evita recarregar o painel ao simplesmente trocar de guia no navegador!
+            if (loadedDashboardUserId !== uid) {
+              await openOwnerDashboard();
+            }
             const params = new URLSearchParams(window.location.search);
             if (params.get('recovery') === '1') {
               openPasswordResetModal();
             }
           } else if (event === 'SIGNED_OUT') {
+            loadedDashboardUserId = null;
             isOwnerViewing = false;
             isLocalFallbackMode = false;
             if (!viewingUsername) {
@@ -407,10 +414,12 @@ async function openOwnerDashboard() {
     }
     isOwnerViewing = true;
     isLocalFallbackMode = false;
+    loadedDashboardUserId = currentSession.user.id;
   } else {
     appState = loadLocalState();
     isOwnerViewing = true;
     isLocalFallbackMode = true;
+    loadedDashboardUserId = 'local';
   }
 
   applyVisualSettingsOnly();
@@ -736,10 +745,21 @@ function initAuthHandlers() {
     });
   }
 
-  // Logout (Sair)
+  // Logout (abre modal de confirmação antes de sair)
   const logoutBtn = document.getElementById('logoutBtn');
   if (logoutBtn) {
-    logoutBtn.addEventListener('click', async () => {
+    logoutBtn.addEventListener('click', openLogoutConfirmModal);
+  }
+
+  const btnCancelLogout = document.getElementById('btnCancelLogout');
+  if (btnCancelLogout) {
+    btnCancelLogout.addEventListener('click', closeLogoutConfirmModal);
+  }
+
+  const btnConfirmLogout = document.getElementById('btnConfirmLogout');
+  if (btnConfirmLogout) {
+    btnConfirmLogout.addEventListener('click', async () => {
+      closeLogoutConfirmModal();
       if (currentSession && isSupabaseConfigured()) {
         try {
           await AuthDB.signOut();
@@ -748,6 +768,7 @@ function initAuthHandlers() {
           showToast('Erro ao sair da conta.', 'error');
         }
       } else {
+        loadedDashboardUserId = null;
         isLocalFallbackMode = false;
         isOwnerViewing = false;
         showAuthScreen(!isSupabaseConfigured());
@@ -755,6 +776,21 @@ function initAuthHandlers() {
       }
     });
   }
+}
+
+function openLogoutConfirmModal() {
+  const modal = document.getElementById('logoutConfirmModal');
+  if (!modal) return;
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden', 'false');
+  refreshLucideIcons();
+}
+
+function closeLogoutConfirmModal() {
+  const modal = document.getElementById('logoutConfirmModal');
+  if (!modal) return;
+  modal.classList.remove('open');
+  modal.setAttribute('aria-hidden', 'true');
 }
 
 function translateAuthError(err) {
@@ -2268,6 +2304,10 @@ function initEventHandlers() {
         closeLinkEditModal();
       } else if (e.target.id === 'shareModal') {
         closeShareModal();
+      } else if (e.target.id === 'logoutConfirmModal') {
+        closeLogoutConfirmModal();
+      } else if (e.target.id === 'passwordResetModal') {
+        closePasswordResetModal();
       }
     }
     modalMouseDownTarget = null;
@@ -2276,11 +2316,17 @@ function initEventHandlers() {
   // Tecla ESC fecha apenas o modal mais acima por vez
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      const logoutModal = document.getElementById('logoutConfirmModal');
+      const pwdModal = document.getElementById('passwordResetModal');
       const linkModal = document.getElementById('linkEditModal');
       const shareModal = document.getElementById('shareModal');
       const adminModal = document.getElementById('adminModal');
 
-      if (linkModal && linkModal.classList.contains('open')) {
+      if (logoutModal && logoutModal.classList.contains('open')) {
+        closeLogoutConfirmModal();
+      } else if (pwdModal && pwdModal.classList.contains('open')) {
+        closePasswordResetModal();
+      } else if (linkModal && linkModal.classList.contains('open')) {
         closeLinkEditModal();
       } else if (shareModal && shareModal.classList.contains('open')) {
         closeShareModal();

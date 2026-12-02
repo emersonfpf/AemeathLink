@@ -32,7 +32,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=11">
+  <link rel="stylesheet" href="/css/style.css?v=12">
 </head>
 <body>
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
@@ -271,8 +271,8 @@
             <img src="/Aemeath/notepad.gif" alt="Aemeath">
           </div>
           <div>
-            <h2 id="adminTitle">Gerenciar ✦ Aemeath Link</h2>
-            <p class="modal-subtitle">Veja as alterações em tempo real ao lado</p>
+            <h2 id="adminTitle">Painel de Edição</h2>
+            <p class="modal-subtitle">Prévia em tempo real ao lado</p>
           </div>
         </div>
         <div class="modal-header-actions">
@@ -285,7 +285,7 @@
         </div>
       </div>
 
-      <!-- Abas de Navegação do Painel -->
+      <!-- Abas de Navegação do Painel (5 abas compactas sem corte) -->
       <nav class="admin-tabs" role="tablist">
         <button class="tab-btn active" data-tab="tab-links" role="tab" aria-selected="true">
           <i data-lucide="list"></i>
@@ -297,11 +297,11 @@
         </button>
         <button class="tab-btn" data-tab="tab-theme" role="tab" aria-selected="false">
           <i data-lucide="sparkles"></i>
-          <span>Temas & Wallpaper</span>
+          <span>Temas</span>
         </button>
         <button class="tab-btn" data-tab="tab-account" role="tab" aria-selected="false">
           <i data-lucide="link"></i>
-          <span>Conta & Link</span>
+          <span>Conta</span>
         </button>
         <button class="tab-btn" data-tab="tab-backup" role="tab" aria-selected="false">
           <i data-lucide="database"></i>
@@ -366,14 +366,14 @@
             <div class="form-group">
               <label for="selectMascotStatus"><i data-lucide="smile"></i> Badge de Status / Mascote</label>
               <select id="selectMascotStatus" class="input-field">
-                <optgroup label="✦ Mascotes Aemeath (GIF Animado)">
-                  <option value="gif:happy Online">Aemeath Happy — Online</option>
-                  <option value="gif:festive Ao Vivo">Aemeath Festive — Ao Vivo</option>
-                  <option value="gif:keyboard Criando">Aemeath Typing — Criando</option>
-                  <option value="gif:discord No Discord">Aemeath Discord — No Discord</option>
-                  <option value="gif:love2 Com Amor">Aemeath Love — Com Amor</option>
-                  <option value="gif:money Apoio">Aemeath Money — Loja / Apoio</option>
-                  <option value="gif:dead AFK">Aemeath AFK — Offline</option>
+                <optgroup label="✦ Mascotes Aemeath (GIF)">
+                  <option value="gif:happy Online">Happy — Online</option>
+                  <option value="gif:festive Ao Vivo">Festive — Ao Vivo</option>
+                  <option value="gif:keyboard Criando">Typing — Criando</option>
+                  <option value="gif:discord No Discord">Discord — Online</option>
+                  <option value="gif:love2 Com Amor">Love — Com Amor</option>
+                  <option value="gif:money Apoio">Money — Apoio</option>
+                  <option value="gif:dead AFK">AFK — Offline</option>
                 </optgroup>
                 <optgroup label="Emojis Clássicos">
                   <option value="🌸 Online">🌸 Online</option>
@@ -573,8 +573,7 @@
                 <span>Link da Sua Página</span>
               </div>
               <div class="account-url-display">
-                <span class="url-prefix" id="accountUrlDomain">https://aemeath.link/</span>
-                <strong class="url-handle" id="accountUrlHandle">@usuario</strong>
+                <span class="url-prefix" id="accountUrlDomain">https://aemeath.link/</span><strong class="url-handle" id="accountUrlHandle">@usuario</strong>
               </div>
               <p class="account-url-desc">Compartilhe este endereço nas suas bios e redes para centralizar seus conteúdos.</p>
               <div class="account-url-actions">
@@ -896,13 +895,34 @@
     </div>
   </div>
 
+  <!-- ============================================== -->
+  <!-- MODAL: CONFIRMAR SAÍDA DA CONTA (LOGOUT)       -->
+  <!-- ============================================== -->
+  <div id="logoutConfirmModal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-labelledby="logoutConfirmTitle">
+    <div class="modal-dialog modal-dialog-xs">
+      <div class="modal-body logout-confirm-body">
+        <div class="auth-mascot-ring" style="width: 74px; height: 74px;">
+          <img src="/Aemeath/doubt.gif" alt="Aemeath" class="auth-mascot-img">
+        </div>
+        <h3 id="logoutConfirmTitle">Sair da sua conta?</h3>
+        <p class="tab-desc">Suas alterações já estão salvas na nuvem. Você poderá entrar novamente quando quiser.</p>
+        <div class="logout-confirm-actions">
+          <button type="button" id="btnCancelLogout" class="btn btn-secondary">Cancelar</button>
+          <button type="button" id="btnConfirmLogout" class="btn btn-danger">
+            <i data-lucide="log-out"></i> Sim, Sair
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Container de Notificações Toast no Canto Inferior Esquerdo -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Scripts: Ícones, Configuração Supabase, Auth/DB e Aplicação Principal -->
-  <script src="/js/platform-icons.js?v=11"></script>
-  <script src="/js/supabase-config.js?v=11"></script>
-  <script src="/js/auth-db.js?v=11"></script>
-  <script src="/js/app.js?v=11"></script>
+  <script src="/js/platform-icons.js?v=12"></script>
+  <script src="/js/supabase-config.js?v=12"></script>
+  <script src="/js/auth-db.js?v=12"></script>
+  <script src="/js/app.js?v=12"></script>
 </body>
 </html>
