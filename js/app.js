@@ -798,7 +798,7 @@ function translateAuthError(err) {
   if (msg.includes('Invalid login credentials')) return 'E-mail ou senha incorretos.';
   if (msg.includes('User already registered')) return 'Este e-mail já está cadastrado.';
   if (msg.includes('Email not confirmed')) return 'Confirme seu e-mail antes de entrar.';
-  if (msg.includes('Password should be at least')) return 'A senha precisa ter pelo menos 6 caracteres.';
+  if (msg.includes('Password should be at least')) return 'A senha precisa ter pelo menos 8 caracteres.';
   if (msg.toLowerCase().includes('manual linking is disabled')) {
     return 'Ative "Enable manual linking" no Supabase (Authentication -> Sign In / Providers) para vincular contas.';
   }
@@ -2234,7 +2234,7 @@ function initEventHandlers() {
   const btnTestAccountUrl = document.getElementById('btnTestAccountUrl');
   if (btnTestAccountUrl) {
     btnTestAccountUrl.addEventListener('click', () => {
-      window.open(getPublicPageUrl(), '_blank');
+      window.open(getPublicPageUrl(), '_blank', 'noopener,noreferrer');
     });
   }
 

@@ -23,7 +23,7 @@ Aplicação web moderna e responsiva para centralização de links com estética
 - **Links Inteligentes (`@` ou `/`):**
   - Escolha a plataforma (YouTube, Twitch, X, Instagram, TikTok, Discord, GitHub, WhatsApp, Spotify, etc.) e digite apenas `@usuario` ou `/canal`.
 - **Visual Themes & Painel Lateral em Tempo Real:**
-  - `Golden Darkness`, `Cyber Starlight`, `Pastel Sakura` e `Obsidian Glass`.
+  - `Cyber Starlight` (padrão), `Golden Darkness`, `Pastel Sakura` e `Obsidian Glass`.
   - Wallpaper personalizado com controles de desfoque (*blur*) e escurecimento (*overlay*).
   - **✦ Card Raro** com brilho animado para links em destaque.
 - **Segurança Aplicada:**

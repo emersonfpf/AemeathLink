@@ -5,7 +5,7 @@
 const AuthDB = (() => {
   const USERNAME_REGEX = /^[a-z0-9._-]{3,30}$/;
   const RESERVED_USERNAMES = [
-    'admin', 'api', 'app', 'auth', 'css', 'js', 'assets', 'supabase',
+    'admin', 'api', 'app', 'auth', 'css', 'js', 'assets', 'logo', 'supabase',
     'login', 'signup', 'register', 'logout', 'settings', 'dashboard',
     'index', 'index.html', 'privacy', 'terms', 'support', 'help'
   ];

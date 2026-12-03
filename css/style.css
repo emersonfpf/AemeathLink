@@ -10,50 +10,12 @@
   --max-width: 500px;
   --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
   --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-bounce: 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-  
+
   --btn-radius: 9999px; /* pill */
   --card-radius: 26px;
 }
 
-/* 1. TEMA NOITE DOURADA (BLACK & GOLD) - NOVO PADRÃO */
-[data-theme="black-gold"] {
-  --bg-page: #0a0a0c;
-  --bg-gradient: radial-gradient(circle at 50% 0%, #1c1a17 0%, #0a0a0c 80%);
-  --bg-card: rgba(18, 18, 22, 0.85);
-  --card-border: rgba(234, 179, 8, 0.28);
-  --text-main: #fefce8;
-  --text-muted: #e2e8f0;
-  --text-subtle: #a1a1aa;
-  
-  --link-bg: rgba(28, 28, 34, 0.8);
-  --link-border: rgba(234, 179, 8, 0.22);
-  --link-text: #fefce8;
-  --link-subtitle: #cbd5e1;
-  --link-hover-bg: rgba(45, 42, 35, 0.95);
-  --link-hover-border: #facc15;
-  --link-hover-text: #ffffff;
-  
-  --accent-color: #f59e0b;
-  --accent-gradient: linear-gradient(135deg, #f59e0b, #fbbf24, #d97706);
-  --accent-glow: rgba(234, 179, 8, 0.4);
-
-  --highlight-bg: linear-gradient(135deg, rgba(234, 179, 8, 0.18), rgba(217, 119, 6, 0.22));
-  --highlight-border: #facc15;
-  --highlight-badge-bg: linear-gradient(135deg, #f59e0b, #eab308);
-  --highlight-badge-text: #0a0a0c;
-
-  --social-bg: rgba(234, 179, 8, 0.08);
-  --social-hover-bg: rgba(234, 179, 8, 0.25);
-  --social-text: #fef08a;
-
-  --modal-bg: #121216;
-  --modal-border: rgba(234, 179, 8, 0.25);
-  --input-bg: rgba(24, 24, 30, 0.85);
-  --input-border: rgba(234, 179, 8, 0.25);
-}
-
-/* 2. TEMA CYBER NEON / ESTELAR (WAIFU TECH) */
+/* 1. TEMA CYBER STARLIGHT (WAIFU TECH) - PADRÃO DA PLATAFORMA */
 [data-theme="cyber-neon"] {
   --bg-page: #0b0917;
   --bg-gradient: radial-gradient(circle at 50% 0%, #1c1335 0%, #0b0917 80%);
@@ -62,14 +24,14 @@
   --text-main: #f8fafc;
   --text-muted: #cbd5e1;
   --text-subtle: #94a3b8;
-  
+
   --link-bg: rgba(26, 21, 50, 0.75);
   --link-border: rgba(6, 182, 212, 0.25);
   --link-text: #ffffff;
   --link-subtitle: #cbd5e1;
   --link-hover-bg: linear-gradient(135deg, rgba(6, 182, 212, 0.3), rgba(236, 72, 153, 0.3));
   --link-hover-border: #06b6d4;
-  
+
   --accent-color: #06b6d4;
   --accent-gradient: linear-gradient(135deg, #06b6d4, #a855f7, #ec4899);
   --accent-glow: rgba(6, 182, 212, 0.45);
@@ -80,8 +42,6 @@
   --highlight-badge-text: #ffffff;
 
   --social-bg: rgba(6, 182, 212, 0.1);
-  --social-hover-bg: rgba(6, 182, 212, 0.3);
-  --social-text: #67e8f9;
 
   --modal-bg: #110d24;
   --modal-border: rgba(6, 182, 212, 0.35);
@@ -89,7 +49,42 @@
   --input-border: rgba(6, 182, 212, 0.3);
 }
 
-/* 3. TEMA CLARO MINIMALISTA / PASTEL (SAKURA TECH) */
+/* 2. TEMA GOLDEN DARKNESS (BLACK & GOLD) */
+[data-theme="black-gold"] {
+  --bg-page: #0a0a0c;
+  --bg-gradient: radial-gradient(circle at 50% 0%, #1c1a17 0%, #0a0a0c 80%);
+  --bg-card: rgba(18, 18, 22, 0.85);
+  --card-border: rgba(234, 179, 8, 0.28);
+  --text-main: #fefce8;
+  --text-muted: #e2e8f0;
+  --text-subtle: #a1a1aa;
+
+  --link-bg: rgba(28, 28, 34, 0.8);
+  --link-border: rgba(234, 179, 8, 0.22);
+  --link-text: #fefce8;
+  --link-subtitle: #cbd5e1;
+  --link-hover-bg: rgba(45, 42, 35, 0.95);
+  --link-hover-border: #facc15;
+  --link-hover-text: #ffffff;
+
+  --accent-color: #f59e0b;
+  --accent-gradient: linear-gradient(135deg, #f59e0b, #fbbf24, #d97706);
+  --accent-glow: rgba(234, 179, 8, 0.4);
+
+  --highlight-bg: linear-gradient(135deg, rgba(234, 179, 8, 0.18), rgba(217, 119, 6, 0.22));
+  --highlight-border: #facc15;
+  --highlight-badge-bg: linear-gradient(135deg, #f59e0b, #eab308);
+  --highlight-badge-text: #0a0a0c;
+
+  --social-bg: rgba(234, 179, 8, 0.08);
+
+  --modal-bg: #121216;
+  --modal-border: rgba(234, 179, 8, 0.25);
+  --input-bg: rgba(24, 24, 30, 0.85);
+  --input-border: rgba(234, 179, 8, 0.25);
+}
+
+/* 3. TEMA PASTEL SAKURA */
 [data-theme="pastel-sakura"] {
   --bg-page: #faf8f9;
   --bg-gradient: radial-gradient(circle at 50% 0%, #fff1f2 0%, #faf8f9 85%);
@@ -98,14 +93,14 @@
   --text-main: #1e1322;
   --text-muted: #57465e;
   --text-subtle: #9885a0;
-  
+
   --link-bg: #ffffff;
   --link-border: #fed7e2;
   --link-text: #1e1322;
   --link-subtitle: #6d5b74;
   --link-hover-bg: #fff1f2;
   --link-hover-border: #f43f5e;
-  
+
   --accent-color: #f43f5e;
   --accent-gradient: linear-gradient(135deg, #fb7185, #f43f5e, #c084fc);
   --accent-glow: rgba(244, 63, 94, 0.25);
@@ -116,8 +111,6 @@
   --highlight-badge-text: #ffffff;
 
   --social-bg: #fff1f2;
-  --social-hover-bg: #ffe4e6;
-  --social-text: #e11d48;
 
   --modal-bg: #ffffff;
   --modal-border: #fbcfe8;
@@ -125,7 +118,7 @@
   --input-border: #fecdd3;
 }
 
-/* 4. TEMA ESCURO MODERNO */
+/* 4. TEMA OBSIDIAN GLASS */
 [data-theme="dark-modern"] {
   --bg-page: #0b0f19;
   --bg-gradient: radial-gradient(circle at 50% 0%, #1e293b 0%, #0b0f19 80%);
@@ -134,14 +127,14 @@
   --text-main: #f8fafc;
   --text-muted: #94a3b8;
   --text-subtle: #64748b;
-  
+
   --link-bg: rgba(30, 41, 59, 0.7);
   --link-border: rgba(255, 255, 255, 0.1);
   --link-text: #f1f5f9;
   --link-subtitle: #94a3b8;
   --link-hover-bg: rgba(51, 65, 85, 0.9);
   --link-hover-border: rgba(56, 189, 248, 0.5);
-  
+
   --accent-color: #38bdf8;
   --accent-gradient: linear-gradient(135deg, #38bdf8, #818cf8);
   --accent-glow: rgba(56, 189, 248, 0.35);
@@ -152,8 +145,6 @@
   --highlight-badge-text: #0b0f19;
 
   --social-bg: rgba(255, 255, 255, 0.06);
-  --social-hover-bg: rgba(56, 189, 248, 0.2);
-  --social-text: #e2e8f0;
 
   --modal-bg: #111827;
   --modal-border: rgba(255, 255, 255, 0.12);
@@ -266,6 +257,7 @@ button, input, textarea, select {
   justify-content: space-between;
   align-items: center;
   background: transparent;
+  transition: padding-right var(--transition-normal);
 }
 
 .brand-chip {
@@ -290,19 +282,6 @@ button, input, textarea, select {
 @keyframes spinSlow {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
-}
-
-.brand-name {
-  font-size: 0.88rem;
-  font-weight: 800;
-  color: var(--text-main);
-  text-transform: uppercase;
-}
-
-.brand-sub {
-  font-size: 0.72rem;
-  color: var(--accent-color);
-  font-weight: 600;
 }
 
 .nav-actions {
@@ -367,10 +346,6 @@ button, input, textarea, select {
   align-items: flex-start;
   padding: 10px 16px 40px 16px;
   z-index: 10;
-  transition: padding-right var(--transition-normal);
-}
-
-.top-nav {
   transition: padding-right var(--transition-normal);
 }
 
@@ -529,19 +504,6 @@ button, input, textarea, select {
   letter-spacing: -0.02em;
 }
 
-.verified-badge {
-  color: var(--accent-color);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.verified-badge svg {
-  width: 19px;
-  height: 19px;
-  fill: currentColor;
-}
-
 .profile-handle {
   font-size: 0.92rem;
   font-weight: 600;
@@ -553,41 +515,6 @@ button, input, textarea, select {
   color: var(--text-muted);
   line-height: 1.55;
   margin-top: 4px;
-}
-
-/* Linha de Redes Sociais */
-.social-links-bar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 4px;
-}
-
-.social-icon-pill {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--social-bg);
-  color: var(--social-text);
-  border: 1px solid var(--link-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all var(--transition-fast);
-  cursor: pointer;
-}
-
-.social-icon-pill svg {
-  width: 20px;
-  height: 20px;
-}
-
-.social-icon-pill:hover {
-  background: var(--social-hover-bg);
-  transform: translateY(-3px) scale(1.08);
-  border-color: var(--accent-color);
-  color: var(--accent-color);
 }
 
 /* --- LISTA DE LINKS --- */
@@ -713,10 +640,6 @@ button, input, textarea, select {
   margin-top: 2px;
 }
 
-.link-card:hover .link-subtitle {
-  color: var(--link-hover-subtitle, var(--link-subtitle));
-}
-
 .link-action-indicator {
   display: flex;
   align-items: center;
@@ -769,19 +692,6 @@ button, input, textarea, select {
   background: var(--link-bg);
   border: 2px dashed var(--link-border);
   border-radius: 16px;
-}
-
-.empty-icon {
-  font-size: 2.4rem;
-  color: var(--accent-color);
-  margin-bottom: 12px;
-  display: flex;
-  justify-content: center;
-}
-
-.empty-icon svg {
-  width: 44px;
-  height: 44px;
 }
 
 .empty-state h3 {
@@ -1545,73 +1455,6 @@ button, input, textarea, select {
   margin-top: 6px;
 }
 
-.backend-options-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-top: 12px;
-}
-
-.backend-card {
-  background: var(--input-bg);
-  border: 1px solid var(--input-border);
-  border-radius: 14px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  position: relative;
-}
-
-.backend-card.recommended {
-  border-color: #10b981;
-}
-
-.rec-badge {
-  position: absolute;
-  top: -10px;
-  right: 14px;
-  background: #10b981;
-  color: #05070a;
-  font-size: 0.65rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  padding: 2px 8px;
-  border-radius: 4px;
-}
-
-.backend-card h5 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.95rem;
-}
-
-.backend-card ul {
-  list-style: none;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.local-accounts-manager {
-  margin-top: 20px;
-  padding-top: 18px;
-  border-top: 1px solid var(--modal-border);
-}
-
-.local-users-row {
-  display: flex;
-  gap: 10px;
-  margin-top: 8px;
-}
-
-.select-profiles {
-  max-width: 300px;
-}
-
 /* --- FORMULÁRIOS & CAMPOS --- */
 .form-grid {
   display: grid;
@@ -1752,12 +1595,6 @@ input:checked + .slider:before {
   transform: translateX(20px);
 }
 
-.checkbox-row {
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-}
-
 .checkbox-card {
   display: flex;
   align-items: center;
@@ -1852,12 +1689,6 @@ input:checked + .slider:before {
 }
 
 /* Seletor de Emojis Rápidos */
-.manual-icon-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
 .emoji-presets {
   display: flex;
   gap: 4px;
@@ -2239,23 +2070,7 @@ input:checked + .slider:before {
   gap: 8px;
 }
 
-.auth-logo-mark {
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  background: var(--accent-gradient);
-  color: #0a0a0c;
-  font-family: var(--font-tech);
-  font-size: 1.7rem;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 8px 24px var(--accent-glow);
-  margin-bottom: 4px;
-}
-
-.auth-header h1, .auth-card h2 {
+.auth-card h2 {
   font-family: var(--font-heading);
   font-size: 1.55rem;
   font-weight: 800;
@@ -2526,11 +2341,6 @@ input:checked + .slider:before {
   color: #ffffff;
 }
 
-.identity-icon.email {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--accent-color);
-}
-
 .identity-meta {
   display: flex;
   flex-direction: column;
@@ -2730,7 +2540,7 @@ input:checked + .slider:before {
   .form-grid {
     grid-template-columns: 1fr;
   }
-  .backup-cards-grid, .backend-options-grid, .wallpaper-sliders-grid {
+  .backup-cards-grid, .wallpaper-sliders-grid {
     grid-template-columns: 1fr;
   }
   .wallpaper-inputs-row {
