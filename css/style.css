@@ -1910,12 +1910,18 @@ input:checked + .slider:before {
   transition: transform var(--transition-fast);
 }
 
+.social-share-btn svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
 .social-share-btn:hover {
   transform: translateY(-2px);
 }
 
 .btn-wa { background: #25d366; }
-.btn-tw { background: #000000; }
+.btn-tw { background: #000000; border: 1px solid rgba(255, 255, 255, 0.18); }
 .btn-li { background: #0a66c2; }
 .btn-tg { background: #229ed9; }
 
