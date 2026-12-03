@@ -1,8 +1,7 @@
 {
-  "cleanUrls": true,
   "rewrites": [
     {
-      "source": "/((?!css/|js/|assets/|Aemeath/|logo/|supabase/|favicon\\.ico).*)",
+      "source": "/(.*)",
       "destination": "/index.html"
     }
   ],

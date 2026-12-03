@@ -29,71 +29,6 @@ const CLEAN_INITIAL_DATA = {
   links: []
 };
 
-// Dados opcionais de demonstração
-const DEMO_DATA = {
-  profile: {
-    name: 'Aemeath',
-    handle: 'aemeath',
-    bio: 'Criador de conteúdo & Waifu Tech ✦ Todos os meus links, lives e projetos em um só lugar ✨',
-    avatarUrl: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=350&q=80',
-    avatarFrame: 'frame-hologram',
-    mascotStatus: 'gif:happy Online'
-  },
-  settings: {
-    theme: 'cyber-neon',
-    buttonShape: 'rounded-pill',
-    wallpaper: 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=1200&q=80',
-    wallpaperBlur: 4,
-    wallpaperOverlay: 45
-  },
-  links: [
-    {
-      id: 'demo-1',
-      title: '✦ Meu Canal Principal no YouTube',
-      subtitle: 'Vídeos, tutoriais e conteúdos novos toda semana',
-      url: 'https://youtube.com/@aemeath',
-      icon: 'youtube',
-      category: 'Destaques',
-      highlight: true,
-      active: true,
-      clicks: 342
-    },
-    {
-      id: 'demo-2',
-      title: 'Lives na Twitch',
-      subtitle: 'Transmissões ao vivo de games, código e bate-papo',
-      url: 'https://twitch.tv/aemeath',
-      icon: 'twitch',
-      category: 'Redes & Comunidade',
-      highlight: false,
-      active: true,
-      clicks: 189
-    },
-    {
-      id: 'demo-3',
-      title: 'Comunidade no Discord',
-      subtitle: 'Entre no servidor para trocar ideias e participar',
-      url: 'https://discord.gg/aemeath',
-      icon: 'discord',
-      category: 'Redes & Comunidade',
-      highlight: false,
-      active: true,
-      clicks: 275
-    },
-    {
-      id: 'demo-4',
-      title: 'Projetos no GitHub',
-      subtitle: 'Confira meus códigos abertos e experimentos',
-      url: 'https://github.com/aemeath',
-      icon: 'github',
-      category: 'Projetos',
-      highlight: false,
-      active: true,
-      clicks: 112
-    }
-  ]
-};
-
 // Estado de Execução Global
 let appState = JSON.parse(JSON.stringify(CLEAN_INITIAL_DATA));
 let currentSession = null;
@@ -106,7 +41,7 @@ let authBootstrapped = false;
 let loadedDashboardUserId = null;
 
 /* ========================================================
-   ROTEAMENTO: EXTRAI @USUARIO DA URL (/@user OU ?u=user)
+   ROTEAMENTO: EXTRAI USUARIO DA URL (/usuario, /@usuario OU ?u=usuario)
    ======================================================== */
 function getRequestedUsernameFromUrl() {
   const params = new URLSearchParams(window.location.search);
@@ -115,7 +50,7 @@ function getRequestedUsernameFromUrl() {
     return AuthDB.sanitizeUsername(queryUser);
   }
 
-  // Suporte a URL limpa: /@username ou /username
+  // Suporte a URL limpa: /username (e também /@username por compatibilidade)
   const path = window.location.pathname.replace(/^\/+|\/+$/g, '');
   if (!path || path.toLowerCase() === 'index.html') return null;
 
@@ -143,7 +78,7 @@ function getPublicPageUrl() {
   if (isLocalhostEnv()) {
     return `${origin}/?u=${encodeURIComponent(handle)}`;
   }
-  return `${origin}/@${encodeURIComponent(handle)}`;
+  return `${origin}/${encodeURIComponent(handle)}`;
 }
 
 /* ========================================================
@@ -1551,7 +1486,7 @@ function updateAccountUrlDisplay() {
     handleEl.textContent = `?u=${handle}`;
   } else {
     domainEl.textContent = `${window.location.origin}/`;
-    handleEl.textContent = `@${handle}`;
+    handleEl.textContent = handle;
   }
 }
 
@@ -2241,41 +2176,6 @@ function initEventHandlers() {
   const btnOpenQrFromAccount = document.getElementById('btnOpenQrFromAccount');
   if (btnOpenQrFromAccount) btnOpenQrFromAccount.addEventListener('click', openShareModal);
 
-  // Backup & Demo
-  const exportDataBtn = document.getElementById('exportDataBtn');
-  if (exportDataBtn) exportDataBtn.addEventListener('click', exportBackupJson);
-
-  const importFileInput = document.getElementById('importFileInput');
-  if (importFileInput) importFileInput.addEventListener('change', importBackupJson);
-
-  const resetDemoBtn = document.getElementById('resetDemoBtn');
-  if (resetDemoBtn) {
-    resetDemoBtn.addEventListener('click', async () => {
-      if (!confirm('Deseja carregar a demonstração de exemplo do Aemeath Link?')) return;
-      const keepHandle = appState.profile.handle || DEMO_DATA.profile.handle;
-      const keepId = appState.profile.id || null;
-
-      appState = JSON.parse(JSON.stringify(DEMO_DATA));
-      appState.profile.id = keepId;
-      if (currentSession) appState.profile.handle = keepHandle;
-
-      try {
-        if (currentSession && isSupabaseConfigured()) {
-          await AuthDB.saveProfileAndSettings(currentSession.user.id, appState);
-          const dbLinks = await AuthDB.replaceAllLinks(currentSession.user.id, appState.links);
-          appState.links = dbLinks.map(l => ({ ...l }));
-        }
-        saveLocalCache();
-        populateAdminFields();
-        renderAdminLinksList();
-        renderPublicView();
-        showToast('Demonstração carregada!');
-      } catch (err) {
-        showToast(err.message || 'Erro ao carregar demonstração.', 'error');
-      }
-    });
-  }
-
   const closeShareModalBtn = document.getElementById('closeShareModalBtn');
   if (closeShareModalBtn) closeShareModalBtn.addEventListener('click', closeShareModal);
 
@@ -2335,62 +2235,4 @@ function initEventHandlers() {
       }
     }
   });
-}
-
-function exportBackupJson() {
-  const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(appState, null, 2));
-  const downloadAnchor = document.createElement('a');
-  const dateStr = new Date().toISOString().split('T')[0];
-  downloadAnchor.setAttribute('href', dataStr);
-  downloadAnchor.setAttribute('download', `aemeath-link-backup-${dateStr}.json`);
-  document.body.appendChild(downloadAnchor);
-  downloadAnchor.click();
-  downloadAnchor.remove();
-  showToast('Arquivo de backup exportado!');
-}
-
-function importBackupJson(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-
-  const reader = new FileReader();
-  reader.onload = async function(evt) {
-    try {
-      const importedData = JSON.parse(evt.target.result);
-      if (!importedData || typeof importedData !== 'object') {
-        throw new Error('Formato inválido');
-      }
-
-      const keepId = appState.profile.id || null;
-      const keepHandle = appState.profile.handle || '';
-
-      appState = {
-        profile: { ...CLEAN_INITIAL_DATA.profile, ...(importedData.profile || {}), id: keepId },
-        settings: { ...CLEAN_INITIAL_DATA.settings, ...(importedData.settings || {}) },
-        links: Array.isArray(importedData.links) ? importedData.links : []
-      };
-
-      if (currentSession && !appState.profile.handle) {
-        appState.profile.handle = keepHandle;
-      }
-
-      if (currentSession && isSupabaseConfigured()) {
-        await AuthDB.saveProfileAndSettings(currentSession.user.id, appState);
-        const dbLinks = await AuthDB.replaceAllLinks(currentSession.user.id, appState.links);
-        appState.links = dbLinks.map(l => ({ ...l }));
-      }
-
-      saveLocalCache();
-      populateAdminFields();
-      renderAdminLinksList();
-      renderPublicView();
-
-      showToast('Backup importado com sucesso!');
-    } catch (err) {
-      console.error(err);
-      showToast('Erro ao importar arquivo. Verifique se o JSON é válido.', 'error');
-    }
-    e.target.value = '';
-  };
-  reader.readAsText(file);
 }

@@ -6,7 +6,7 @@
   <img src="logo/aemeath-wordmark.png" alt="Aemeath Link" width="280" />
 </p>
 
-Aplicação web moderna e responsiva para centralização de links com estética **anime / waifu tech**, sistema completo de contas via **Supabase (Auth + PostgreSQL + Storage)**, links públicos exclusivos `/@usuario`, painel lateral em tempo real e galeria integrada de **GIFs animados da Aemeath**.
+Aplicação web moderna e responsiva para centralização de links com estética **anime / waifu tech**, sistema completo de contas via **Supabase (Auth + PostgreSQL + Storage)**, links públicos exclusivos `/usuario`, painel lateral em tempo real e galeria integrada de **GIFs animados da Aemeath**.
 
 ---
 
@@ -16,7 +16,7 @@ Aplicação web moderna e responsiva para centralização de links com estética
   - Cadastro e login por **E-mail e Senha**, **Google** e **Discord**.
   - **Vinculação de Contas:** conecte Google e Discord na mesma conta (ou vice-versa).
   - **Reset e Alteração de Senha** + **Auto-exclusão de conta** (LGPD).
-  - Endereço exclusivo por usuário (`/@usuario`) e tela 404 com opção de reivindicar `@` livre.
+  - Endereço exclusivo por usuário (`/usuario`) e tela 404 com opção de reivindicar nome livre.
 - **Mascotes & Stickers Aemeath (GIF):**
   - Galeria com **18 stickers GIF animados** para usar como ícones de links ou mascote no canto do avatar.
   - Upload de **GIFs e imagens** (até 10 MB) para avatar, wallpaper e ícones via **Supabase Storage**.

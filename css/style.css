@@ -919,10 +919,10 @@ button, input, textarea, select {
   background: rgba(255, 255, 255, 0.08);
 }
 
-/* Abas de Navegação (5 colunas visíveis sem cortar texto) */
+/* Abas de Navegação (4 colunas visíveis sem cortar texto) */
 .admin-tabs {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   border-bottom: 1px solid var(--modal-border);
   background: rgba(0, 0, 0, 0.22);
 }
@@ -1831,45 +1831,7 @@ input:checked + .slider:before {
   border-color: var(--accent-color);
 }
 
-/* --- BACKUP & EXPORTAÇÃO --- */
-.backup-cards-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin-top: 16px;
-}
-
-.backup-card {
-  background: var(--input-bg);
-  border: 1px solid var(--input-border);
-  border-radius: 16px;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.backup-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.08);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--accent-color);
-}
-
-.backup-card h4 {
-  font-size: 1.05rem;
-}
-
-.backup-card p {
-  font-size: 0.82rem;
-  color: var(--text-muted);
-  flex: 1;
-}
-
+/* --- ZONA DE PERIGO (CONTA) --- */
 .danger-zone {
   margin-top: 28px;
   padding: 20px;
@@ -2540,7 +2502,7 @@ input:checked + .slider:before {
   .form-grid {
     grid-template-columns: 1fr;
   }
-  .backup-cards-grid, .wallpaper-sliders-grid {
+  .wallpaper-sliders-grid {
     grid-template-columns: 1fr;
   }
   .wallpaper-inputs-row {

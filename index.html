@@ -33,7 +33,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=13">
+  <link rel="stylesheet" href="/css/style.css?v=14">
 </head>
 <body>
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
@@ -144,9 +144,9 @@
       <!-- Formulário de Cadastro -->
       <form id="signupForm" class="auth-form" style="display: none;">
         <div class="form-group">
-          <label for="signupUsername">Escolha seu @usuário exclusivo *</label>
+          <label for="signupUsername">Escolha seu nome de usuário exclusivo *</label>
           <div class="smart-url-container">
-            <span class="url-prefix-tag" id="signupUrlPrefix">/@</span>
+            <span class="url-prefix-tag" id="signupUrlPrefix">/</span>
             <input type="text" id="signupUsername" class="input-field smart-url-input" required minlength="3" maxlength="30" autocomplete="username" placeholder="seunome">
           </div>
           <small id="usernameCheckFeedback" class="username-feedback"></small>
@@ -286,7 +286,7 @@
         </div>
       </div>
 
-      <!-- Abas de Navegação do Painel (5 abas compactas sem corte) -->
+      <!-- Abas de Navegação do Painel (4 abas compactas sem corte) -->
       <nav class="admin-tabs" role="tablist">
         <button class="tab-btn active" data-tab="tab-links" role="tab" aria-selected="true">
           <i data-lucide="list"></i>
@@ -303,10 +303,6 @@
         <button class="tab-btn" data-tab="tab-account" role="tab" aria-selected="false">
           <i data-lucide="link"></i>
           <span>Conta</span>
-        </button>
-        <button class="tab-btn" data-tab="tab-backup" role="tab" aria-selected="false">
-          <i data-lucide="database"></i>
-          <span>Backup</span>
         </button>
       </nav>
 
@@ -574,7 +570,7 @@
                 <span>Link da Sua Página</span>
               </div>
               <div class="account-url-display">
-                <span class="url-prefix" id="accountUrlDomain">https://aemeath-link.vercel.app/</span><strong class="url-handle" id="accountUrlHandle">@usuario</strong>
+                <span class="url-prefix" id="accountUrlDomain">https://aemeath-link.vercel.app/</span><strong class="url-handle" id="accountUrlHandle">usuario</strong>
               </div>
               <p class="account-url-desc">Compartilhe este endereço nas suas bios e redes para centralizar seus conteúdos.</p>
               <div class="account-url-actions">
@@ -643,45 +639,6 @@
                   <i data-lucide="trash-2"></i> Excluir Conta
                 </button>
               </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ABA 5: BACKUP E DADOS -->
-        <div id="tab-backup" class="tab-panel" role="tabpanel">
-          <div class="backup-section">
-            <h3>Exportar e Importar Configurações</h3>
-            <p class="tab-desc">Suas alterações são salvas automaticamente no navegador. Exporte um backup em JSON quando desejar.</p>
-
-            <div class="backup-cards-grid">
-              <div class="backup-card">
-                <div class="backup-icon"><i data-lucide="download"></i></div>
-                <h4>Exportar Backup</h4>
-                <p>Baixe um arquivo <code>.json</code> com seu perfil, links, tema e wallpaper.</p>
-                <button id="exportDataBtn" class="btn btn-secondary full-width">
-                  <i data-lucide="file-down"></i> Baixar JSON
-                </button>
-              </div>
-
-              <div class="backup-card">
-                <div class="backup-icon"><i data-lucide="upload-cloud"></i></div>
-                <h4>Importar Backup</h4>
-                <p>Restaure suas configurações a partir de um arquivo JSON salvo.</p>
-                <label class="btn btn-secondary full-width file-upload-btn">
-                  <i data-lucide="file-up"></i> Carregar JSON
-                  <input type="file" id="importFileInput" accept=".json" style="display: none;">
-                </label>
-              </div>
-            </div>
-
-            <div class="danger-zone">
-              <div class="danger-info">
-                <h4>Carregar Demonstração</h4>
-                <p>Preencher rapidamente com exemplos de links e perfil para visualização.</p>
-              </div>
-              <button id="resetDemoBtn" class="btn btn-secondary btn-sm">
-                <i data-lucide="sparkles"></i> Carregar Demo
-              </button>
             </div>
           </div>
         </div>
@@ -921,9 +878,9 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Scripts: Ícones, Configuração Supabase, Auth/DB e Aplicação Principal -->
-  <script src="/js/platform-icons.js?v=13"></script>
-  <script src="/js/supabase-config.js?v=13"></script>
-  <script src="/js/auth-db.js?v=13"></script>
-  <script src="/js/app.js?v=13"></script>
+  <script src="/js/platform-icons.js?v=14"></script>
+  <script src="/js/supabase-config.js?v=14"></script>
+  <script src="/js/auth-db.js?v=14"></script>
+  <script src="/js/app.js?v=14"></script>
 </body>
 </html>
