@@ -1,51 +1,109 @@
-# ✦ Aemeath Link
-
-<p align="center">
-  <img src="Aemeath/happy.gif" alt="Aemeath" width="84" />
+<div align="center">
+  <img src="Aemeath/happy.gif" alt="Aemeath" width="88" />
   <br />
-  <img src="logo/aemeath-wordmark.png" alt="Aemeath Link" width="280" />
-</p>
+  <img src="logo/aemeath-wordmark.png" alt="Aemeath Link" width="300" />
 
-Aplicação web moderna e responsiva para centralização de links com estética **anime / waifu tech**, sistema completo de contas via **Supabase (Auth + PostgreSQL + Storage)**, links públicos exclusivos `/usuario`, painel lateral em tempo real e galeria integrada de **GIFs animados da Aemeath**.
+  <p>
+    <strong>Hub moderno de links com estética anime / waifu tech, suporte a GIFs animados e edição em tempo real.</strong>
+  </p>
 
----
+  <p>
+    <a href="https://aemeath-link.vercel.app"><strong>Acessar Plataforma Online »</strong></a>
+  </p>
 
-## ✨ Recursos Principais
-
-- **Sistema de Contas Completo (Supabase Auth + PKCE):**
-  - Cadastro e login por **E-mail e Senha**, **Google** e **Discord**.
-  - **Vinculação de Contas:** conecte Google e Discord na mesma conta (ou vice-versa).
-  - **Reset e Alteração de Senha** + **Auto-exclusão de conta** (LGPD).
-  - Endereço exclusivo por usuário (`/usuario`) e tela 404 com opção de reivindicar nome livre.
-- **Mascotes & Stickers Aemeath (GIF):**
-  - Galeria com **18 stickers GIF animados** para usar como ícones de links ou mascote no canto do avatar.
-  - Upload de **GIFs e imagens** (até 10 MB) para avatar, wallpaper e ícones via **Supabase Storage**.
-- **Links Inteligentes (`@` ou `/`):**
-  - Escolha a plataforma (YouTube, Twitch, X, Instagram, TikTok, Discord, GitHub, WhatsApp, Spotify, etc.) e digite apenas `@usuario` ou `/canal`.
-- **Visual Themes & Painel Lateral em Tempo Real:**
-  - `Cyber Starlight` (padrão), `Golden Darkness`, `Pastel Sakura` e `Obsidian Glass`.
-  - Wallpaper personalizado com controles de desfoque (*blur*) e escurecimento (*overlay*).
-  - **✦ Card Raro** com brilho animado para links em destaque.
-- **Segurança Aplicada:**
-  - **Row Level Security (RLS)** no PostgreSQL e Storage por pasta do usuário.
-  - Proteção contra XSS, injeção de URL (`javascript:` bloqueado), upload de SVG bloqueado e headers HTTP (`HSTS`, `X-Frame-Options`, `Referrer-Policy`).
+  <p>
+    <img src="https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white" alt="HTML5" />
+    <img src="https://img.shields.io/badge/CSS3-1572B6?style=flat-square&logo=css3&logoColor=white" alt="CSS3" />
+    <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black" alt="JavaScript" />
+    <img src="https://img.shields.io/badge/Supabase-3ECF8E?style=flat-square&logo=supabase&logoColor=white" alt="Supabase" />
+    <img src="https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white" alt="Vercel" />
+  </p>
+</div>
 
 ---
 
-## ⚙️ Configuração do Banco (Supabase)
+## Sobre o Projeto
 
-1. Crie um projeto gratuito em [supabase.com](https://supabase.com).
-2. Rode [`supabase/schema.sql`](supabase/schema.sql) e [`supabase/security-upgrade.sql`](supabase/security-upgrade.sql) no **SQL Editor**.
-3. Configure `url` e `anonKey` (**Publishable Key**) em [`js/supabase-config.js`](js/supabase-config.js).
-4. Em **Authentication ➔ URL Configuration**, adicione a URL da Vercel/domínio e `https://seu-dominio/**` em **Redirect URLs**.
+O **Aemeath Link** é uma aplicação web de página de links (*link-in-bio*) desenvolvida em **HTML5, CSS3 e JavaScript puro** integrada ao **Supabase** (Auth, PostgreSQL e Storage). Cada usuário possui um endereço público exclusivo (`aemeath-link.vercel.app/usuario`) com personalização ao vivo em painel lateral, temas visuais e galeria de stickers GIF da Aemeath.
 
 ---
 
-## 🚀 Rodar Localmente & Deploy
+## Funcionalidades
 
-```bash
-python -m http.server 8085
+### Personalização & Interface
+- **Painel Lateral em Tempo Real:** edite links, avatar, bio, tema e wallpaper acompanhando a prévia instantaneamente ao lado.
+- **4 Temas Visuais:** `Cyber Starlight` *(padrão)*, `Golden Darkness`, `Pastel Sakura` e `Obsidian Glass`.
+- **Wallpaper & Mídia Animada:** suporte a imagens e GIFs (URL ou upload de até 10 MB via Supabase Storage) com ajustes de desfoque (*blur*) e escurecimento (*overlay*).
+- **Galeria Aemeath (18 GIFs):** stickers animados para usar como ícones de links ou badge de status no avatar, além de 4 molduras exclusivas de avatar.
+- **Card Raro (`✦`):** destaque especial com borda luminosa animada, além de 3 estilos de botão (*Pílula*, *Cantos Suaves* e *Tech Quadrado*).
+
+### Links & Compartilhamento
+- **Resolução Inteligente (`@` e `/`):** escolha a plataforma (YouTube, Twitch, X, Instagram, TikTok, Discord, GitHub, WhatsApp, Telegram, Spotify, LinkedIn, etc.) e digite apenas `@usuario` ou `/canal`.
+- **Organização Completa:** reordenação por *drag-and-drop* ou setas, categorias personalizadas, ativação/ocultação rápida e contador de cliques.
+- **Compartilhamento Rápido:** modal com QR Code gerado automaticamente, cópia do link público e botões diretos para WhatsApp, X, LinkedIn e Telegram.
+
+### Contas & Segurança
+- **Autenticação Completa (PKCE):** login e cadastro com E-mail/Senha, **Google** e **Discord**, além de vinculação de múltiplas contas no mesmo perfil.
+- **Gerenciamento de Conta:** redefinição e alteração de senha, validação de nome de usuário único em tempo real e exclusão permanente de conta.
+- **Proteção de Dados:** políticas de **Row Level Security (RLS)** no banco e Storage por usuário, sanitização contra XSS e injeção de protocolos (`javascript:`, `data:image/svg+xml`) e headers de segurança HTTP configurados na Vercel (`HSTS`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`).
+
+---
+
+## Tecnologias Utilizadas
+
+| Camada | Tecnologia |
+| :--- | :--- |
+| **Frontend** | HTML5, CSS3 (Custom Properties & Responsive Layout), Vanilla JavaScript |
+| **Ícones & Tipografia** | Lucide Icons, SVGs vetoriais de plataformas, Plus Jakarta Sans, Orbitron & Inter |
+| **Backend & Banco** | Supabase (PostgreSQL + RLS + RPCs) |
+| **Autenticação & Storage** | Supabase Auth (Email, Google & Discord OAuth) e Supabase Storage |
+| **Hospedagem** | Vercel (SPA Rewrites & Security Headers) |
+
+---
+
+## Estrutura do Projeto
+
+```text
+AemeathLink/
+├── index.html                  # Estrutura da aplicação (Auth, Perfil Público, 404 e Painel)
+├── vercel.json                 # Rewrites SPA (/usuario) e headers de segurança HTTP
+├── css/
+│   └── style.css               # Temas, responsividade, animações e componentes
+├── js/
+│   ├── app.js                  # Estado, roteamento, renderização e eventos da UI
+│   ├── auth-db.js              # Integração com Supabase Auth, PostgreSQL e Storage
+│   ├── platform-icons.js       # SVGs de plataformas, normalizador de URLs e stickers Aemeath
+│   └── supabase-config.js      # Inicialização do cliente Supabase (PKCE)
+├── supabase/
+│   ├── schema.sql              # Tabelas, triggers, RLS, RPCs e bucket de mídia
+│   └── security-upgrade.sql    # Hardening de constraints, limites e bloqueio de SVG
+├── Aemeath/                    # 18 GIFs animados da mascote Aemeath
+└── logo/                       # Wordmark oficial e banner OpenGraph (og:image)
 ```
-Acesse `http://localhost:8085`.
 
-Para hospedar gratuitamente na **Vercel**, basta importar o repositório do GitHub e clicar em **Deploy** (o [`vercel.json`](vercel.json) já configura rotas limpas `/@usuario` e headers de segurança).
+---
+
+## Como Rodar Localmente
+
+1. **Clone o repositório:**
+   ```bash
+   git clone https://github.com/emersonfpf/AemeathLink.git
+   cd AemeathLink
+   ```
+
+2. **Configure o Supabase (para usar sua própria instância):**
+   - Execute `supabase/schema.sql` e `supabase/security-upgrade.sql` no **SQL Editor** do seu projeto Supabase.
+   - Informe sua `Project URL` e `Publishable Key` em `js/supabase-config.js` *(nunca exponha a Secret Key no frontend)*.
+   - Em **Authentication → URL Configuration**, adicione `http://localhost:8085/**` nas *Redirect URLs*.
+
+3. **Inicie um servidor estático local:**
+   ```bash
+   python -m http.server 8085
+   ```
+   Acesse `http://localhost:8085` no navegador.
+
+---
+
+<div align="center">
+  Desenvolvido por <a href="https://github.com/emersonfpf"><strong>emersonfpf</strong></a> • <a href="https://aemeath-link.vercel.app">aemeath-link.vercel.app</a>
+</div>
