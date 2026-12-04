@@ -39,6 +39,7 @@ let profileSyncTimer = null;
 let usernameCheckTimer = null;
 let authBootstrapped = false;
 let loadedDashboardUserId = null;
+let lastAdminTab = 'tab-links';
 
 /* ========================================================
    ROTEAMENTO: EXTRAI USUARIO DA URL (/usuario, /@usuario OU ?u=usuario)
@@ -278,6 +279,7 @@ async function bootstrapApp() {
             }
           } else if (event === 'SIGNED_OUT') {
             loadedDashboardUserId = null;
+            lastAdminTab = 'tab-links';
             isOwnerViewing = false;
             isLocalFallbackMode = false;
             if (!viewingUsername) {
@@ -1575,12 +1577,12 @@ function updateResolvedPreview() {
 /* ========================================================
    PAINEL LATERAL DE ADMINISTRAÇÃO
    ======================================================== */
-function openAdminModal(defaultTab = 'tab-links') {
+function openAdminModal(defaultTab = null) {
   if (!isOwnerViewing) return;
   const modal = document.getElementById('adminModal');
   if (!modal) return;
 
-  switchTab(defaultTab);
+  switchTab(defaultTab || lastAdminTab || 'tab-links');
   populateAdminFields();
   renderAdminLinksList();
 
@@ -1600,6 +1602,7 @@ function closeAdminModal(shouldRender = true) {
 }
 
 function switchTab(tabId) {
+  if (tabId) lastAdminTab = tabId;
   document.querySelectorAll('.tab-btn').forEach(btn => {
     const isActive = btn.dataset.tab === tabId;
     btn.classList.toggle('active', isActive);
