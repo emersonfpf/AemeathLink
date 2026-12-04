@@ -33,7 +33,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=15">
+  <link rel="stylesheet" href="/css/style.css?v=16">
 </head>
 <body>
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
@@ -56,11 +56,6 @@
     </a>
 
     <div class="nav-actions" id="navActions">
-      <!-- Seletor Rápido de Temas (apenas dono) -->
-      <button id="quickThemeBtn" class="icon-btn" title="Alternar Tema Rápido" aria-label="Alternar Tema" style="display: none;">
-        <i data-lucide="palette"></i>
-      </button>
-
       <!-- Botão de Compartilhar / Copiar Link -->
       <button id="sharePageBtn" class="icon-btn" title="Compartilhar Página" aria-label="Compartilhar Página" style="display: none;">
         <i data-lucide="share-2"></i>
@@ -156,8 +151,8 @@
           <input type="email" id="signupEmail" class="input-field" required autocomplete="email" placeholder="voce@email.com">
         </div>
         <div class="form-group">
-          <label for="signupPassword">Senha (mín. 8 caracteres, letras e números) *</label>
-          <input type="password" id="signupPassword" class="input-field" required minlength="8" autocomplete="new-password" placeholder="Crie uma senha forte">
+          <label for="signupPassword">Senha (mín. 8 caracteres, letras, números e caractere especial) *</label>
+          <input type="password" id="signupPassword" class="input-field" required minlength="8" autocomplete="new-password" placeholder="Ex.: Aemeath@2026">
         </div>
         <button type="submit" id="btnSignupSubmit" class="btn btn-primary full-width">
           <i data-lucide="sparkles"></i> <span>Criar Minha Conta</span>
@@ -339,11 +334,17 @@
                 <div class="avatar-inputs">
                   <input type="url" id="inputAvatarUrl" class="input-field" placeholder="Cole a URL da imagem ou GIF (https://...gif)">
                   <div class="upload-or-divider">ou envie imagem / GIF do computador:</div>
-                  <label class="btn btn-secondary btn-sm file-upload-btn">
-                    <i data-lucide="upload"></i>
-                    <span>Escolher arquivo (PNG, JPG, GIF)</span>
-                    <input type="file" id="inputAvatarFile" accept="image/gif,image/png,image/jpeg,image/webp" style="display: none;">
-                  </label>
+                  <div class="avatar-action-buttons">
+                    <label class="btn btn-secondary btn-sm file-upload-btn">
+                      <i data-lucide="upload"></i>
+                      <span>Escolher arquivo (PNG, JPG, GIF)</span>
+                      <input type="file" id="inputAvatarFile" accept="image/gif,image/png,image/jpeg,image/webp" style="display: none;">
+                    </label>
+                    <button type="button" id="btnCropExistingAvatar" class="btn btn-secondary btn-sm" title="Enquadrar ou dar zoom na foto atual">
+                      <i data-lucide="crop"></i>
+                      <span>Recortar</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -618,7 +619,7 @@
 
               <form id="changePasswordForm" class="auth-form">
                 <div class="form-group">
-                  <label for="newAccountPassword">Nova Senha (mín. 8 caracteres, letras e números)</label>
+                  <label for="newAccountPassword">Nova Senha (mín. 8 caracteres, letras, números e caractere especial)</label>
                   <input type="password" id="newAccountPassword" class="input-field" required minlength="8" autocomplete="new-password" placeholder="Digite a nova senha">
                 </div>
                 <div class="form-group">
@@ -843,7 +844,7 @@
 
       <form id="passwordResetForm" class="modal-body auth-form">
         <div class="form-group">
-          <label for="recoveryNewPassword">Nova Senha (mín. 8 caracteres, letras e números) *</label>
+          <label for="recoveryNewPassword">Nova Senha (mín. 8 caracteres, letras, números e caractere especial) *</label>
           <input type="password" id="recoveryNewPassword" class="input-field" required minlength="8" autocomplete="new-password" placeholder="Digite sua nova senha">
         </div>
         <div class="form-group">
@@ -878,13 +879,65 @@
     </div>
   </div>
 
+  <!-- ============================================== -->
+  <!-- MODAL: RECORTAR & ENQUADRAR FOTO DE PERFIL     -->
+  <!-- ============================================== -->
+  <div id="avatarCropModal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-labelledby="avatarCropTitle">
+    <div class="modal-dialog modal-dialog-sm">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-title-icon"><i data-lucide="crop"></i></div>
+          <div>
+            <h3 id="avatarCropTitle">Enquadrar Foto de Perfil</h3>
+            <p class="modal-subtitle">Arraste a imagem e ajuste o zoom para escolher o corte ideal</p>
+          </div>
+        </div>
+        <button class="modal-close-btn" id="closeAvatarCropBtn" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <div class="modal-body avatar-crop-body">
+        <div class="avatar-crop-stage" id="avatarCropStage" title="Arraste para mover a foto">
+          <canvas id="avatarCropCanvas" width="560" height="560"></canvas>
+          <div class="avatar-crop-circle-mask" aria-hidden="true"></div>
+        </div>
+
+        <p class="helper-text avatar-crop-hint">Arraste para posicionar • Role o mouse ou use o controle para dar zoom</p>
+
+        <div class="avatar-crop-zoom-row">
+          <button type="button" id="btnCropZoomOut" class="btn-ctrl" title="Diminuir zoom" aria-label="Diminuir zoom">
+            <i data-lucide="zoom-out"></i>
+          </button>
+          <input type="range" id="avatarCropZoomSlider" class="range-slider" min="1" max="3.5" step="0.01" value="1">
+          <button type="button" id="btnCropZoomIn" class="btn-ctrl" title="Aumentar zoom" aria-label="Aumentar zoom">
+            <i data-lucide="zoom-in"></i>
+          </button>
+          <span id="avatarCropZoomValue" class="avatar-crop-zoom-label">100%</span>
+        </div>
+
+        <div class="avatar-crop-actions">
+          <button type="button" id="btnCropReset" class="btn btn-secondary btn-sm">
+            <i data-lucide="rotate-ccw"></i> Centralizar
+          </button>
+          <div class="avatar-crop-actions-right">
+            <button type="button" id="btnCropCancel" class="btn btn-secondary btn-sm">Cancelar</button>
+            <button type="button" id="btnCropApply" class="btn btn-primary btn-sm">
+              <i data-lucide="check"></i> Aplicar & Salvar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Container de Notificações Toast no Canto Inferior Esquerdo -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Scripts: Ícones, Configuração Supabase, Auth/DB e Aplicação Principal -->
-  <script src="/js/platform-icons.js?v=14"></script>
-  <script src="/js/supabase-config.js?v=14"></script>
-  <script src="/js/auth-db.js?v=14"></script>
-  <script src="/js/app.js?v=14"></script>
+  <script src="/js/platform-icons.js?v=16"></script>
+  <script src="/js/supabase-config.js?v=16"></script>
+  <script src="/js/auth-db.js?v=16"></script>
+  <script src="/js/app.js?v=16"></script>
 </body>
 </html>

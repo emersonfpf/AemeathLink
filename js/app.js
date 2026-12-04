@@ -91,7 +91,6 @@ function setActiveView(viewName) {
   const pageWrapper = document.getElementById('pageWrapper');
 
   const navActions = document.getElementById('navActions');
-  const quickThemeBtn = document.getElementById('quickThemeBtn');
   const sharePageBtn = document.getElementById('sharePageBtn');
   const openAdminBtn = document.getElementById('openAdminBtn');
   const logoutBtn = document.getElementById('logoutBtn');
@@ -110,21 +109,18 @@ function setActiveView(viewName) {
 
   if (viewName === 'profile') {
     if (navActions) navActions.style.display = 'flex';
-    if (quickThemeBtn) quickThemeBtn.style.display = isOwnerViewing ? 'flex' : 'none';
     if (sharePageBtn) sharePageBtn.style.display = 'flex';
     if (openAdminBtn) openAdminBtn.style.display = isOwnerViewing ? 'flex' : 'none';
     if (logoutBtn) logoutBtn.style.display = (isOwnerViewing && (currentSession || isLocalFallbackMode)) ? 'flex' : 'none';
     if (visitorCreateBtn) visitorCreateBtn.style.display = !isOwnerViewing ? 'flex' : 'none';
   } else if (viewName === 'not-found') {
     if (navActions) navActions.style.display = 'flex';
-    if (quickThemeBtn) quickThemeBtn.style.display = 'none';
     if (sharePageBtn) sharePageBtn.style.display = 'none';
     if (openAdminBtn) openAdminBtn.style.display = 'none';
     if (logoutBtn) logoutBtn.style.display = 'none';
     if (visitorCreateBtn) visitorCreateBtn.style.display = 'flex';
   } else {
     if (navActions) navActions.style.display = 'none';
-    if (quickThemeBtn) quickThemeBtn.style.display = 'none';
     if (sharePageBtn) sharePageBtn.style.display = 'none';
     if (openAdminBtn) openAdminBtn.style.display = 'none';
     if (logoutBtn) logoutBtn.style.display = 'none';
@@ -733,7 +729,9 @@ function translateAuthError(err) {
   if (msg.includes('Invalid login credentials')) return 'E-mail ou senha incorretos.';
   if (msg.includes('User already registered')) return 'Este e-mail já está cadastrado.';
   if (msg.includes('Email not confirmed')) return 'Confirme seu e-mail antes de entrar.';
-  if (msg.includes('Password should be at least')) return 'A senha precisa ter pelo menos 8 caracteres.';
+  if (msg.includes('Password should be at least') || msg.includes('Password should contain')) {
+    return 'A senha precisa ter no mínimo 8 caracteres, incluindo letras, números e caractere especial.';
+  }
   if (msg.toLowerCase().includes('manual linking is disabled')) {
     return 'Ative "Enable manual linking" no Supabase (Authentication -> Sign In / Providers) para vincular contas.';
   }
@@ -1111,14 +1109,6 @@ function applyWallpaper(wallpaperUrl, blur = 0, overlay = 40, shouldSync = true,
   if (shouldSync) syncProfileSettings(debouncedSync);
 }
 
-function cycleTheme() {
-  const currentIndex = AVAILABLE_THEMES.indexOf(appState.settings.theme);
-  const nextIndex = (currentIndex + 1) % AVAILABLE_THEMES.length;
-  const nextTheme = AVAILABLE_THEMES[nextIndex];
-  applyTheme(nextTheme, true);
-  showToast(`Theme: ${THEME_LABELS[nextTheme] || nextTheme}`);
-}
-
 /* ========================================================
    UPLOAD UNIFICADO (SUPABASE STORAGE CDN OU BASE64 LOCAL)
    ======================================================== */
@@ -1139,6 +1129,285 @@ async function handleMediaFileUpload(file, folder) {
     reader.onerror = () => reject(new Error('Falha ao ler arquivo local.'));
     reader.readAsDataURL(file);
   });
+}
+
+/* ========================================================
+   RECORTE & ZOOM DE AVATAR (CANVAS NATIVO)
+   ======================================================== */
+const AVATAR_CROP_STAGE_SIZE = 280;
+const AVATAR_CROP_PREVIEW_SIZE = 560;
+const AVATAR_CROP_EXPORT_SIZE = 512;
+
+const avatarCropState = {
+  img: null,
+  mimeType: 'image/webp',
+  fileName: 'avatar.webp',
+  zoom: 1,
+  offsetX: 0,
+  offsetY: 0,
+  isDragging: false,
+  dragStartX: 0,
+  dragStartY: 0,
+  dragOriginX: 0,
+  dragOriginY: 0,
+  objectUrl: null
+};
+
+async function uploadAndSaveAvatar(file, successMessage = 'Avatar salvo com sucesso!') {
+  const inputAvatarUrl = document.getElementById('inputAvatarUrl');
+  const inputName = document.getElementById('inputName');
+  const uploadedUrl = await handleMediaFileUpload(file, 'avatars');
+  if (inputAvatarUrl) inputAvatarUrl.value = uploadedUrl;
+  appState.profile.avatarUrl = uploadedUrl;
+  updateAvatarPreview(uploadedUrl, inputName ? inputName.value : '');
+  renderPublicView();
+  syncProfileSettings(false);
+  showToast(successMessage);
+}
+
+function getAvatarCropStageMetrics(img, zoom) {
+  const baseScale = Math.max(AVATAR_CROP_STAGE_SIZE / img.naturalWidth, AVATAR_CROP_STAGE_SIZE / img.naturalHeight);
+  const drawW = img.naturalWidth * baseScale * zoom;
+  const drawH = img.naturalHeight * baseScale * zoom;
+  const maxX = Math.max(0, (drawW - AVATAR_CROP_STAGE_SIZE) / 2);
+  const maxY = Math.max(0, (drawH - AVATAR_CROP_STAGE_SIZE) / 2);
+  return { drawW, drawH, maxX, maxY };
+}
+
+function clampAvatarCropOffsets() {
+  if (!avatarCropState.img) return;
+  const { maxX, maxY } = getAvatarCropStageMetrics(avatarCropState.img, avatarCropState.zoom);
+  avatarCropState.offsetX = Math.max(-maxX, Math.min(maxX, avatarCropState.offsetX));
+  avatarCropState.offsetY = Math.max(-maxY, Math.min(maxY, avatarCropState.offsetY));
+}
+
+function renderCropToCanvas(ctx, canvasSize) {
+  if (!ctx || !avatarCropState.img) return;
+  const { drawW, drawH } = getAvatarCropStageMetrics(avatarCropState.img, avatarCropState.zoom);
+  const ratio = canvasSize / AVATAR_CROP_STAGE_SIZE;
+  const w = drawW * ratio;
+  const h = drawH * ratio;
+  const x = (canvasSize - w) / 2 + avatarCropState.offsetX * ratio;
+  const y = (canvasSize - h) / 2 + avatarCropState.offsetY * ratio;
+
+  ctx.clearRect(0, 0, canvasSize, canvasSize);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(avatarCropState.img, x, y, w, h);
+}
+
+function drawAvatarCropPreview() {
+  const canvas = document.getElementById('avatarCropCanvas');
+  const slider = document.getElementById('avatarCropZoomSlider');
+  const label = document.getElementById('avatarCropZoomValue');
+  if (!canvas || !avatarCropState.img) return;
+
+  clampAvatarCropOffsets();
+  const ctx = canvas.getContext('2d');
+  renderCropToCanvas(ctx, AVATAR_CROP_PREVIEW_SIZE);
+
+  if (slider) slider.value = avatarCropState.zoom.toFixed(2);
+  if (label) label.textContent = `${Math.round(avatarCropState.zoom * 100)}%`;
+}
+
+function setAvatarCropZoom(nextZoom) {
+  const clamped = Math.max(1, Math.min(3.5, Number(nextZoom) || 1));
+  const prevZoom = avatarCropState.zoom || 1;
+  if (prevZoom > 0) {
+    avatarCropState.offsetX *= clamped / prevZoom;
+    avatarCropState.offsetY *= clamped / prevZoom;
+  }
+  avatarCropState.zoom = clamped;
+  drawAvatarCropPreview();
+}
+
+function showAvatarCropModal(img, mimeType, fileName) {
+  const modal = document.getElementById('avatarCropModal');
+  if (!modal) return;
+  avatarCropState.img = img;
+  avatarCropState.mimeType = mimeType === 'image/png' ? 'image/png' : 'image/webp';
+  avatarCropState.fileName = fileName || (avatarCropState.mimeType === 'image/png' ? 'avatar.png' : 'avatar.webp');
+  avatarCropState.zoom = 1;
+  avatarCropState.offsetX = 0;
+  avatarCropState.offsetY = 0;
+
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden', 'false');
+  drawAvatarCropPreview();
+  refreshLucideIcons();
+}
+
+function closeAvatarCropModal() {
+  const modal = document.getElementById('avatarCropModal');
+  if (modal) {
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+  if (avatarCropState.objectUrl) {
+    URL.revokeObjectURL(avatarCropState.objectUrl);
+    avatarCropState.objectUrl = null;
+  }
+  avatarCropState.img = null;
+  avatarCropState.isDragging = false;
+}
+
+function openAvatarCropModalFromFile(file) {
+  if (avatarCropState.objectUrl) {
+    URL.revokeObjectURL(avatarCropState.objectUrl);
+    avatarCropState.objectUrl = null;
+  }
+  const url = URL.createObjectURL(file);
+  avatarCropState.objectUrl = url;
+  const img = new Image();
+  img.onload = () => {
+    const ext = file.type === 'image/png' ? 'png' : 'webp';
+    showAvatarCropModal(img, file.type, `avatar-cropped.${ext}`);
+  };
+  img.onerror = () => {
+    closeAvatarCropModal();
+    showToast('Não foi possível carregar essa imagem para recorte.', 'error');
+  };
+  img.src = url;
+}
+
+function openAvatarCropModalFromUrl(rawUrl) {
+  const safeUrl = sanitizeImageUrl(rawUrl);
+  if (!safeUrl) {
+    showToast('Escolha ou informe uma imagem de perfil primeiro.', 'error');
+    return;
+  }
+  if (/\.gif(\?|$)/i.test(safeUrl) || /^data:image\/gif/i.test(safeUrl)) {
+    showToast('GIFs animados mantêm a animação original sem recorte.', 'error');
+    return;
+  }
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    showAvatarCropModal(img, 'image/webp', 'avatar-cropped.webp');
+  };
+  img.onerror = () => {
+    showToast('Essa URL externa bloqueia recorte direto. Envie o arquivo do computador para recortar!', 'error');
+  };
+  img.src = safeUrl;
+}
+
+function exportCroppedAvatarFile() {
+  return new Promise((resolve, reject) => {
+    if (!avatarCropState.img) {
+      reject(new Error('Nenhuma imagem carregada para recorte.'));
+      return;
+    }
+    const offscreen = document.createElement('canvas');
+    offscreen.width = AVATAR_CROP_EXPORT_SIZE;
+    offscreen.height = AVATAR_CROP_EXPORT_SIZE;
+    const ctx = offscreen.getContext('2d');
+    renderCropToCanvas(ctx, AVATAR_CROP_EXPORT_SIZE);
+
+    const mime = avatarCropState.mimeType;
+    const quality = mime === 'image/png' ? undefined : 0.92;
+
+    try {
+      offscreen.toBlob((blob) => {
+        if (!blob) {
+          reject(new Error('Falha ao gerar imagem recortada.'));
+          return;
+        }
+        const finalMime = blob.type || mime;
+        const ext = finalMime === 'image/png' ? 'png' : finalMime === 'image/jpeg' ? 'jpg' : 'webp';
+        resolve(new File([blob], `avatar-cropped.${ext}`, { type: finalMime }));
+      }, mime, quality);
+    } catch (err) {
+      reject(new Error('Não foi possível recortar esta imagem externa. Envie o arquivo pelo botão de upload.'));
+    }
+  });
+}
+
+function initAvatarCropHandlers() {
+  const stage = document.getElementById('avatarCropStage');
+  const zoomSlider = document.getElementById('avatarCropZoomSlider');
+  const btnZoomOut = document.getElementById('btnCropZoomOut');
+  const btnZoomIn = document.getElementById('btnCropZoomIn');
+  const btnReset = document.getElementById('btnCropReset');
+  const btnCancel = document.getElementById('btnCropCancel');
+  const btnClose = document.getElementById('closeAvatarCropBtn');
+  const btnApply = document.getElementById('btnCropApply');
+
+  if (stage) {
+    stage.addEventListener('pointerdown', (e) => {
+      if (!avatarCropState.img) return;
+      avatarCropState.isDragging = true;
+      avatarCropState.dragStartX = e.clientX;
+      avatarCropState.dragStartY = e.clientY;
+      avatarCropState.dragOriginX = avatarCropState.offsetX;
+      avatarCropState.dragOriginY = avatarCropState.offsetY;
+      stage.classList.add('dragging');
+      if (stage.setPointerCapture) stage.setPointerCapture(e.pointerId);
+    });
+
+    stage.addEventListener('pointermove', (e) => {
+      if (!avatarCropState.isDragging || !avatarCropState.img) return;
+      const rect = stage.getBoundingClientRect();
+      const scaleToStage = rect.width > 0 ? AVATAR_CROP_STAGE_SIZE / rect.width : 1;
+      const dx = (e.clientX - avatarCropState.dragStartX) * scaleToStage;
+      const dy = (e.clientY - avatarCropState.dragStartY) * scaleToStage;
+      avatarCropState.offsetX = avatarCropState.dragOriginX + dx;
+      avatarCropState.offsetY = avatarCropState.dragOriginY + dy;
+      drawAvatarCropPreview();
+    });
+
+    const endDrag = (e) => {
+      if (!avatarCropState.isDragging) return;
+      avatarCropState.isDragging = false;
+      stage.classList.remove('dragging');
+      if (stage.releasePointerCapture && e.pointerId !== undefined) {
+        try { stage.releasePointerCapture(e.pointerId); } catch (_) {}
+      }
+    };
+    stage.addEventListener('pointerup', endDrag);
+    stage.addEventListener('pointercancel', endDrag);
+
+    stage.addEventListener('wheel', (e) => {
+      if (!avatarCropState.img) return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.12 : -0.12;
+      setAvatarCropZoom(avatarCropState.zoom + delta);
+    }, { passive: false });
+  }
+
+  if (zoomSlider) {
+    zoomSlider.addEventListener('input', () => {
+      setAvatarCropZoom(parseFloat(zoomSlider.value));
+    });
+  }
+
+  if (btnZoomOut) btnZoomOut.addEventListener('click', () => setAvatarCropZoom(avatarCropState.zoom - 0.15));
+  if (btnZoomIn) btnZoomIn.addEventListener('click', () => setAvatarCropZoom(avatarCropState.zoom + 0.15));
+  if (btnReset) {
+    btnReset.addEventListener('click', () => {
+      avatarCropState.zoom = 1;
+      avatarCropState.offsetX = 0;
+      avatarCropState.offsetY = 0;
+      drawAvatarCropPreview();
+    });
+  }
+
+  if (btnCancel) btnCancel.addEventListener('click', closeAvatarCropModal);
+  if (btnClose) btnClose.addEventListener('click', closeAvatarCropModal);
+
+  if (btnApply) {
+    btnApply.addEventListener('click', async () => {
+      try {
+        btnApply.disabled = true;
+        const croppedFile = await exportCroppedAvatarFile();
+        await uploadAndSaveAvatar(croppedFile, 'Foto de perfil recortada e salva!');
+        closeAvatarCropModal();
+      } catch (err) {
+        showToast(err.message || 'Erro ao salvar recorte da foto.', 'error');
+      } finally {
+        btnApply.disabled = false;
+      }
+    });
+  }
 }
 
 /* ========================================================
@@ -1821,8 +2090,7 @@ function showToast(message, type = 'success') {
    EVENTOS GERAIS DO EDITOR
    ======================================================== */
 function initEventHandlers() {
-  const quickThemeBtn = document.getElementById('quickThemeBtn');
-  if (quickThemeBtn) quickThemeBtn.addEventListener('click', cycleTheme);
+  initAvatarCropHandlers();
 
   const sharePageBtn = document.getElementById('sharePageBtn');
   if (sharePageBtn) sharePageBtn.addEventListener('click', openShareModal);
@@ -2027,17 +2295,23 @@ function initEventHandlers() {
       const file = e.target.files[0];
       if (!file) return;
       try {
-        const uploadedUrl = await handleMediaFileUpload(file, 'avatars');
-        if (inputAvatarUrl) inputAvatarUrl.value = uploadedUrl;
-        appState.profile.avatarUrl = uploadedUrl;
-        updateAvatarPreview(uploadedUrl, inputName ? inputName.value : '');
-        renderPublicView();
-        syncProfileSettings(false);
-        showToast('Avatar / GIF salvo com sucesso!');
+        if (file.type === 'image/gif') {
+          await uploadAndSaveAvatar(file, 'GIF animado salvo com sucesso!');
+        } else {
+          openAvatarCropModalFromFile(file);
+        }
       } catch (err) {
         showToast(err.message || 'Erro ao enviar avatar.', 'error');
       }
       e.target.value = '';
+    });
+  }
+
+  const btnCropExistingAvatar = document.getElementById('btnCropExistingAvatar');
+  if (btnCropExistingAvatar) {
+    btnCropExistingAvatar.addEventListener('click', () => {
+      const currentUrl = (inputAvatarUrl && inputAvatarUrl.value.trim()) || appState.profile.avatarUrl;
+      openAvatarCropModalFromUrl(currentUrl);
     });
   }
 
@@ -2206,6 +2480,8 @@ function initEventHandlers() {
         closeShareModal();
       } else if (e.target.id === 'logoutConfirmModal') {
         closeLogoutConfirmModal();
+      } else if (e.target.id === 'avatarCropModal') {
+        closeAvatarCropModal();
       } else if (e.target.id === 'passwordResetModal') {
         closePasswordResetModal();
       }
@@ -2217,6 +2493,7 @@ function initEventHandlers() {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       const logoutModal = document.getElementById('logoutConfirmModal');
+      const cropModal = document.getElementById('avatarCropModal');
       const pwdModal = document.getElementById('passwordResetModal');
       const linkModal = document.getElementById('linkEditModal');
       const shareModal = document.getElementById('shareModal');
@@ -2224,6 +2501,8 @@ function initEventHandlers() {
 
       if (logoutModal && logoutModal.classList.contains('open')) {
         closeLogoutConfirmModal();
+      } else if (cropModal && cropModal.classList.contains('open')) {
+        closeAvatarCropModal();
       } else if (pwdModal && pwdModal.classList.contains('open')) {
         closePasswordResetModal();
       } else if (linkModal && linkModal.classList.contains('open')) {

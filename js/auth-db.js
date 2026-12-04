@@ -36,14 +36,14 @@ const AuthDB = (() => {
   }
 
   /**
-   * Valida força mínima da senha (8+ caracteres, pelo menos 1 letra e 1 número)
+   * Valida força mínima da senha (8+ caracteres, letra, número e caractere especial)
    */
   function validatePasswordStrength(password) {
     if (!password || password.length < 8) {
       return { valid: false, message: 'A senha precisa ter no mínimo 8 caracteres.' };
     }
-    if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
-      return { valid: false, message: 'A senha deve conter pelo menos 1 letra e 1 número.' };
+    if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password) || !/[^a-zA-Z0-9\s]/.test(password)) {
+      return { valid: false, message: 'A senha deve conter letras, números e pelo menos 1 caractere especial (ex.: !@#$%).' };
     }
     if (password.length > 128) {
       return { valid: false, message: 'A senha pode ter no máximo 128 caracteres.' };
