@@ -505,6 +505,44 @@ const AuthDB = (() => {
     return data.publicUrl;
   }
 
+  /**
+   * Extrai o caminho interno no bucket "media" a partir de uma URL pública do Supabase Storage
+   */
+  function extractStorageMediaPath(publicUrl) {
+    if (!publicUrl || typeof publicUrl !== 'string') return null;
+    const marker = '/storage/v1/object/public/media/';
+    const idx = publicUrl.indexOf(marker);
+    if (idx === -1) return null;
+    const rawPath = publicUrl.slice(idx + marker.length).split('?')[0];
+    try {
+      return decodeURIComponent(rawPath);
+    } catch (_) {
+      return rawPath;
+    }
+  }
+
+  /**
+   * Remove um arquivo antigo do usuário no bucket "media" (evita acumular espaço no Storage)
+   */
+  async function deleteMediaByUrl(userId, publicUrl) {
+    const client = getSupabaseClient();
+    if (!client || !userId || !publicUrl) return false;
+    const path = extractStorageMediaPath(publicUrl);
+    if (!path || !path.startsWith(`${userId}/`)) return false;
+
+    try {
+      const { error } = await client.storage.from('media').remove([path]);
+      if (error) {
+        console.warn('Não foi possível remover mídia antiga do Storage:', error.message || error);
+        return false;
+      }
+      return true;
+    } catch (err) {
+      console.warn('Falha ao limpar mídia antiga do Storage:', err);
+      return false;
+    }
+  }
+
   return {
     sanitizeUsername,
     validateUsername,
@@ -531,6 +569,7 @@ const AuthDB = (() => {
     updateLinksOrder,
     replaceAllLinks,
     incrementLinkClick,
-    uploadMedia
+    uploadMedia,
+    deleteMediaByUrl
   };
 })();

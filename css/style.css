@@ -152,6 +152,41 @@
   --input-border: rgba(255, 255, 255, 0.12);
 }
 
+/* 5. TEMA CYBERPUNK (NIGHT CITY NEON YELLOW & CYAN) */
+[data-theme="cyberpunk"] {
+  --bg-page: #07070c;
+  --bg-gradient: radial-gradient(circle at 50% 0%, #241f08 0%, #100918 52%, #07070c 100%);
+  --bg-card: rgba(13, 12, 22, 0.88);
+  --card-border: rgba(252, 238, 9, 0.42);
+  --text-main: #fefce8;
+  --text-muted: #d4d4d8;
+  --text-subtle: #a1a1aa;
+
+  --link-bg: rgba(20, 19, 32, 0.84);
+  --link-border: rgba(0, 240, 255, 0.28);
+  --link-text: #fefce8;
+  --link-subtitle: #cbd5e1;
+  --link-hover-bg: linear-gradient(135deg, rgba(252, 238, 9, 0.16), rgba(0, 240, 255, 0.22));
+  --link-hover-border: #00f0ff;
+  --link-hover-text: #ffffff;
+
+  --accent-color: #fcee09;
+  --accent-gradient: linear-gradient(135deg, #fcee09, #00f0ff);
+  --accent-glow: rgba(252, 238, 9, 0.38);
+
+  --highlight-bg: linear-gradient(135deg, rgba(252, 238, 9, 0.2), rgba(255, 0, 60, 0.22));
+  --highlight-border: #ff003c;
+  --highlight-badge-bg: linear-gradient(135deg, #fcee09, #ff003c);
+  --highlight-badge-text: #07070c;
+
+  --social-bg: rgba(252, 238, 9, 0.1);
+
+  --modal-bg: #0c0b15;
+  --modal-border: rgba(252, 238, 9, 0.34);
+  --input-bg: rgba(20, 19, 32, 0.9);
+  --input-border: rgba(0, 240, 255, 0.3);
+}
+
 /* Formatos de Botão */
 body.btn-shape-rounded-pill { --btn-radius: 9999px; }
 body.btn-shape-rounded-md { --btn-radius: 14px; }
@@ -1783,6 +1818,10 @@ input:checked + .slider:before {
 .preview-pastel-sakura .preview-btn { background: #fecdd3; }
 
 .preview-dark-modern { background: #0f172a; }
+
+.preview-cyberpunk { background: #090812; border: 1px solid #fcee09; }
+.preview-cyberpunk .preview-avatar { background: #fcee09; }
+.preview-cyberpunk .preview-btn { background: rgba(0, 240, 255, 0.45); }
 
 .theme-info strong {
   display: block;

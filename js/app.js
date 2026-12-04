@@ -1022,13 +1022,14 @@ function escapeHtml(str) {
 /* ========================================================
    TEMAS (EM INGLÊS) E WALLPAPER (IMAGENS & GIFS)
    ======================================================== */
-const AVAILABLE_THEMES = ['cyber-neon', 'black-gold', 'pastel-sakura', 'dark-modern'];
+const AVAILABLE_THEMES = ['cyber-neon', 'black-gold', 'pastel-sakura', 'dark-modern', 'cyberpunk'];
 
 const THEME_LABELS = {
   'cyber-neon': 'Cyber Starlight',
   'black-gold': 'Golden Darkness',
   'pastel-sakura': 'Pastel Sakura',
-  'dark-modern': 'Obsidian Glass'
+  'dark-modern': 'Obsidian Glass',
+  'cyberpunk': 'Cyberpunk'
 };
 
 function applyTheme(themeName, shouldSync = true) {
@@ -1069,9 +1070,21 @@ function applyWallpaper(wallpaperUrl, blur = 0, overlay = 40, shouldSync = true,
   const overlayLabel = document.getElementById('overlayValueLabel');
   const inputWpUrl = document.getElementById('inputWallpaperUrl');
 
+  const previousWallpaper = appState.settings.wallpaper;
+
   appState.settings.wallpaper = wallpaperUrl;
   appState.settings.wallpaperBlur = parseInt(blur, 10) || 0;
   appState.settings.wallpaperOverlay = parseInt(overlay, 10) || 0;
+
+  if (
+    shouldSync &&
+    previousWallpaper &&
+    previousWallpaper !== wallpaperUrl &&
+    currentSession &&
+    isSupabaseConfigured()
+  ) {
+    AuthDB.deleteMediaByUrl(currentSession.user.id, previousWallpaper);
+  }
 
   if (blurSlider) blurSlider.value = appState.settings.wallpaperBlur;
   if (blurLabel) blurLabel.textContent = `${appState.settings.wallpaperBlur}px`;
@@ -1156,12 +1169,16 @@ const avatarCropState = {
 async function uploadAndSaveAvatar(file, successMessage = 'Avatar salvo com sucesso!') {
   const inputAvatarUrl = document.getElementById('inputAvatarUrl');
   const inputName = document.getElementById('inputName');
+  const previousAvatar = appState.profile.avatarUrl;
   const uploadedUrl = await handleMediaFileUpload(file, 'avatars');
   if (inputAvatarUrl) inputAvatarUrl.value = uploadedUrl;
   appState.profile.avatarUrl = uploadedUrl;
   updateAvatarPreview(uploadedUrl, inputName ? inputName.value : '');
   renderPublicView();
   syncProfileSettings(false);
+  if (previousAvatar && previousAvatar !== uploadedUrl && currentSession && isSupabaseConfigured()) {
+    AuthDB.deleteMediaByUrl(currentSession.user.id, previousAvatar);
+  }
   showToast(successMessage);
 }
 
@@ -2127,6 +2144,14 @@ function initEventHandlers() {
   const addNewLinkBtn = document.getElementById('addNewLinkBtn');
   if (addNewLinkBtn) addNewLinkBtn.addEventListener('click', () => openLinkEditModal());
 
+  const btnAddFirstLink = document.getElementById('btnAddFirstLink');
+  if (btnAddFirstLink) {
+    btnAddFirstLink.addEventListener('click', () => {
+      openAdminModal('tab-links');
+      openLinkEditModal();
+    });
+  }
+
   // Autodetecção e resolução em tempo real de @ ou /
   const linkInputUrl = document.getElementById('linkInputUrl');
   if (linkInputUrl) {
@@ -2252,16 +2277,54 @@ function initEventHandlers() {
     });
   }
 
-  // Perfil (Live preview + upload de GIF/Avatar para Storage)
+  // Perfil (Live preview em tempo real + upload de GIF/Avatar para Storage)
   const profileForm = document.getElementById('profileForm');
   const inputBio = document.getElementById('inputBio');
   const bioCharCount = document.getElementById('bioCharCount');
   const selectAvatarFrame = document.getElementById('selectAvatarFrame');
   const selectMascotStatus = document.getElementById('selectMascotStatus');
+  const inputAvatarUrl = document.getElementById('inputAvatarUrl');
+  const inputName = document.getElementById('inputName');
+  const inputHandle = document.getElementById('inputHandle');
 
-  if (inputBio && bioCharCount) {
+  function updateProfileLivePreview() {
+    const rawName = inputName ? inputName.value.trim() : '';
+    const rawHandle = inputHandle ? inputHandle.value.trim().replace(/^@+/, '') : '';
+    const rawBio = inputBio ? inputBio.value.trim() : '';
+
+    const profileNameEl = document.getElementById('profileName');
+    const profileHandleEl = document.getElementById('profileHandle');
+    const profileBioEl = document.getElementById('profileBio');
+    const avatarFallbackEl = document.getElementById('avatarFallback');
+    const avatarPreviewFallbackEl = document.getElementById('avatarPreviewFallback');
+
+    const previewName = rawName || (rawHandle ? `@${rawHandle}` : 'Seu Nome Aqui');
+    const previewHandle = rawHandle ? `@${rawHandle}` : '@seulink';
+    const previewBio = rawBio || (isOwnerViewing ? 'Personalize sua bio, avatar e links no painel ao lado!' : '');
+    const initials = getInitials(rawName || rawHandle || 'AL');
+
+    if (profileNameEl) profileNameEl.textContent = previewName;
+    if (profileHandleEl) profileHandleEl.textContent = previewHandle;
+    if (profileBioEl) {
+      profileBioEl.textContent = previewBio;
+      profileBioEl.style.display = previewBio ? 'block' : 'none';
+    }
+    if (avatarFallbackEl) avatarFallbackEl.textContent = initials;
+    if (avatarPreviewFallbackEl) avatarPreviewFallbackEl.textContent = initials;
+  }
+
+  if (inputName) {
+    inputName.addEventListener('input', updateProfileLivePreview);
+  }
+
+  if (inputHandle) {
+    inputHandle.addEventListener('input', updateProfileLivePreview);
+  }
+
+  if (inputBio) {
     inputBio.addEventListener('input', () => {
-      bioCharCount.textContent = inputBio.value.length;
+      if (bioCharCount) bioCharCount.textContent = inputBio.value.length;
+      updateProfileLivePreview();
     });
   }
 
@@ -2281,8 +2344,6 @@ function initEventHandlers() {
     });
   }
 
-  const inputAvatarUrl = document.getElementById('inputAvatarUrl');
-  const inputName = document.getElementById('inputName');
   if (inputAvatarUrl) {
     inputAvatarUrl.addEventListener('input', () => {
       updateAvatarPreview(inputAvatarUrl.value, inputName ? inputName.value : '');
@@ -2334,6 +2395,7 @@ function initEventHandlers() {
         }
       }
 
+      const previousAvatar = appState.profile.avatarUrl;
       appState.profile = {
         ...appState.profile,
         name: document.getElementById('inputName').value.trim(),
@@ -2348,6 +2410,9 @@ function initEventHandlers() {
         saveLocalCache();
         if (currentSession && isSupabaseConfigured()) {
           await AuthDB.saveProfileAndSettings(currentSession.user.id, appState);
+          if (previousAvatar && previousAvatar !== appState.profile.avatarUrl) {
+            AuthDB.deleteMediaByUrl(currentSession.user.id, previousAvatar);
+          }
         }
         renderPublicView();
         updateAccountUrlDisplay();

@@ -33,7 +33,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=16">
+  <link rel="stylesheet" href="/css/style.css?v=17">
 </head>
 <body>
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
@@ -236,7 +236,7 @@
           <img src="/Aemeath/notepad.gif" alt="Aemeath anotando" class="mascot-empty-gif" loading="lazy">
           <h3>Página Pronta para Personalizar!</h3>
           <p>Adicione seus links (digite apenas <code>@usuario</code> ou <code>/canal</code>), foto, GIFs e temas no painel lateral.</p>
-          <button class="btn btn-primary" onclick="openAdminModal('tab-links')" style="margin-top: 14px;">
+          <button type="button" id="btnAddFirstLink" class="btn btn-primary" style="margin-top: 14px;">
             <i data-lucide="plus"></i> Adicionar Meu Primeiro Link
           </button>
         </div>
@@ -395,7 +395,7 @@
             </div>
 
             <div class="form-group full-width">
-              <label for="inputBio">Biografia Curta (Bio)</label>
+              <label for="inputBio">Bio</label>
               <textarea id="inputBio" class="input-field" rows="3" maxlength="200" placeholder="Escreva uma frase de impacto ou descrição..."></textarea>
               <span class="char-count"><span id="bioCharCount">0</span>/200</span>
             </div>
@@ -468,6 +468,19 @@
                   <div class="theme-info">
                     <strong>Obsidian Glass</strong>
                     <span>🌙 Deep slate & frosted glass</span>
+                  </div>
+                </div>
+
+                <!-- 5. Cyberpunk -->
+                <div class="theme-card" data-theme-name="cyberpunk">
+                  <div class="theme-preview-box preview-cyberpunk">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Cyberpunk</strong>
+                    <span>⚡ Neon yellow & electric cyan</span>
                   </div>
                 </div>
 
@@ -935,9 +948,9 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Scripts: Ícones, Configuração Supabase, Auth/DB e Aplicação Principal -->
-  <script src="/js/platform-icons.js?v=16"></script>
-  <script src="/js/supabase-config.js?v=16"></script>
-  <script src="/js/auth-db.js?v=16"></script>
-  <script src="/js/app.js?v=16"></script>
+  <script src="/js/platform-icons.js?v=17"></script>
+  <script src="/js/supabase-config.js?v=17"></script>
+  <script src="/js/auth-db.js?v=17"></script>
+  <script src="/js/app.js?v=17"></script>
 </body>
 </html>

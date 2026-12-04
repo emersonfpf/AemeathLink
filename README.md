@@ -32,7 +32,7 @@ O **Aemeath Link** é uma aplicação web de página de links (*link-in-bio*) de
 
 ### Personalização & Interface
 - **Painel Lateral em Tempo Real:** edite links, avatar, bio, tema e wallpaper acompanhando a prévia instantaneamente ao lado.
-- **4 Temas Visuais:** `Cyber Starlight` *(padrão)*, `Golden Darkness`, `Pastel Sakura` e `Obsidian Glass`.
+- **5 Temas Visuais:** `Cyber Starlight` *(padrão)*, `Golden Darkness`, `Pastel Sakura`, `Obsidian Glass` e `Cyberpunk`.
 - **Wallpaper & Mídia Animada:** suporte a imagens e GIFs (URL ou upload de até 10 MB via Supabase Storage) com ajustes de desfoque (*blur*) e escurecimento (*overlay*).
 - **Galeria Aemeath (18 GIFs):** stickers animados para usar como ícones de links ou badge de status no avatar, além de 4 molduras exclusivas de avatar.
 - **Card Raro (`✦`):** destaque especial com borda luminosa animada, além de 3 estilos de botão (*Pílula*, *Cantos Suaves* e *Tech Quadrado*).
