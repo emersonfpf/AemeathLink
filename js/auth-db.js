@@ -205,6 +205,15 @@ const AuthDB = (() => {
     const client = getSupabaseClient();
     if (!client) throw new Error('Supabase não configurado.');
 
+    const session = await getSession();
+    if (session && session.user && session.user.id) {
+      await Promise.all([
+        cleanupUnusedMedia(session.user.id, 'avatars', []),
+        cleanupUnusedMedia(session.user.id, 'wallpapers', []),
+        cleanupUnusedMedia(session.user.id, 'icons', [])
+      ]);
+    }
+
     const { error } = await client.rpc('delete_own_account');
     if (error) throw error;
     await client.auth.signOut();
@@ -522,24 +531,45 @@ const AuthDB = (() => {
   }
 
   /**
-   * Remove um arquivo antigo do usuário no bucket "media" (evita acumular espaço no Storage)
+   * Mantém apenas os arquivos em uso na pasta informada (avatars, wallpapers ou icons)
+   * e remove todos os arquivos antigos/não utilizados do usuário no bucket "media"
    */
-  async function deleteMediaByUrl(userId, publicUrl) {
+  async function cleanupUnusedMedia(userId, folder, keepUrls = []) {
     const client = getSupabaseClient();
-    if (!client || !userId || !publicUrl) return false;
-    const path = extractStorageMediaPath(publicUrl);
-    if (!path || !path.startsWith(`${userId}/`)) return false;
+    const allowedFolders = ['avatars', 'wallpapers', 'icons'];
+    if (!client || !userId || !allowedFolders.includes(folder)) return 0;
+
+    const keepPaths = new Set(
+      (keepUrls || [])
+        .map(extractStorageMediaPath)
+        .filter(Boolean)
+    );
+
+    const folderPrefix = `${userId}/${folder}`;
 
     try {
-      const { error } = await client.storage.from('media').remove([path]);
-      if (error) {
-        console.warn('Não foi possível remover mídia antiga do Storage:', error.message || error);
-        return false;
+      const { data: items, error: listErr } = await client.storage
+        .from('media')
+        .list(folderPrefix, { limit: 100 });
+
+      if (listErr || !Array.isArray(items) || items.length === 0) return 0;
+
+      const toRemove = items
+        .filter(item => item && item.name && item.name !== '.emptyFolderPlaceholder')
+        .map(item => `${folderPrefix}/${item.name}`)
+        .filter(fullPath => fullPath.startsWith(`${folderPrefix}/`) && !keepPaths.has(fullPath));
+
+      if (toRemove.length === 0) return 0;
+
+      const { error: removeErr } = await client.storage.from('media').remove(toRemove);
+      if (removeErr) {
+        console.warn(`Não foi possível limpar mídia antiga em ${folder}:`, removeErr.message || removeErr);
+        return 0;
       }
-      return true;
+      return toRemove.length;
     } catch (err) {
-      console.warn('Falha ao limpar mídia antiga do Storage:', err);
-      return false;
+      console.warn(`Falha ao varrer mídia antiga em ${folder}:`, err);
+      return 0;
     }
   }
 
@@ -570,6 +600,6 @@ const AuthDB = (() => {
     replaceAllLinks,
     incrementLinkClick,
     uploadMedia,
-    deleteMediaByUrl
+    cleanupUnusedMedia
   };
 })();

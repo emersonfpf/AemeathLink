@@ -40,6 +40,7 @@ let usernameCheckTimer = null;
 let authBootstrapped = false;
 let loadedDashboardUserId = null;
 let lastAdminTab = 'tab-links';
+let hasPendingLinkIconUpload = false;
 
 /* ========================================================
    ROTEAMENTO: EXTRAI USUARIO DA URL (/usuario, /@usuario OU ?u=usuario)
@@ -1103,12 +1104,11 @@ function applyWallpaper(wallpaperUrl, blur = 0, overlay = 40, shouldSync = true,
 
   if (
     shouldSync &&
-    previousWallpaper &&
     previousWallpaper !== wallpaperUrl &&
     currentSession &&
     isSupabaseConfigured()
   ) {
-    AuthDB.deleteMediaByUrl(currentSession.user.id, previousWallpaper);
+    AuthDB.cleanupUnusedMedia(currentSession.user.id, 'wallpapers', [wallpaperUrl]);
   }
 
   if (blurSlider) blurSlider.value = appState.settings.wallpaperBlur;
@@ -1195,17 +1195,22 @@ const avatarCropState = {
 async function uploadAndSaveAvatar(file, successMessage = 'Avatar salvo com sucesso!') {
   const inputAvatarUrl = document.getElementById('inputAvatarUrl');
   const inputName = document.getElementById('inputName');
-  const previousAvatar = appState.profile.avatarUrl;
   const uploadedUrl = await handleMediaFileUpload(file, 'avatars');
   if (inputAvatarUrl) inputAvatarUrl.value = uploadedUrl;
   appState.profile.avatarUrl = uploadedUrl;
   updateAvatarPreview(uploadedUrl, inputName ? inputName.value : '');
   renderPublicView();
   syncProfileSettings(false);
-  if (previousAvatar && previousAvatar !== uploadedUrl && currentSession && isSupabaseConfigured()) {
-    AuthDB.deleteMediaByUrl(currentSession.user.id, previousAvatar);
+  if (currentSession && isSupabaseConfigured()) {
+    AuthDB.cleanupUnusedMedia(currentSession.user.id, 'avatars', [uploadedUrl]);
   }
   showToast(successMessage);
+}
+
+function syncUnusedLinkIcons() {
+  if (!currentSession || !isSupabaseConfigured()) return;
+  const activeIconUrls = (appState.links || []).map(l => l.icon).filter(Boolean);
+  AuthDB.cleanupUnusedMedia(currentSession.user.id, 'icons', activeIconUrls);
 }
 
 function getAvatarCropStageMetrics(img, zoom) {
@@ -1973,6 +1978,7 @@ async function deleteLink(linkId) {
   if (currentSession && isSupabaseConfigured() && isUuid(linkId)) {
     try {
       await AuthDB.deleteLink(linkId);
+      syncUnusedLinkIcons();
     } catch (err) {
       showToast('Erro ao remover link do banco.', 'error');
     }
@@ -1994,6 +2000,7 @@ function openLinkEditModal(linkId = null) {
 
   form.reset();
   currentSelectedPlatformKey = null;
+  hasPendingLinkIconUpload = false;
   if (detectBadge) detectBadge.style.display = 'none';
   if (previewBox) previewBox.style.display = 'none';
   if (prefixTag) prefixTag.textContent = 'https://';
@@ -2042,6 +2049,10 @@ function closeLinkEditModal() {
   if (!modal) return;
   modal.classList.remove('open');
   modal.setAttribute('aria-hidden', 'true');
+  if (hasPendingLinkIconUpload) {
+    hasPendingLinkIconUpload = false;
+    syncUnusedLinkIcons();
+  }
 }
 
 /* ========================================================
@@ -2211,9 +2222,11 @@ function initEventHandlers() {
       if (!file) return;
       try {
         const uploadedUrl = await handleMediaFileUpload(file, 'icons');
+        hasPendingLinkIconUpload = true;
         if (linkInputIcon) linkInputIcon.value = uploadedUrl;
         updateLinkIconMiniPreview(uploadedUrl);
         document.querySelectorAll('.platform-btn-pick').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.sticker-pick-btn').forEach(s => s.classList.remove('active'));
         showToast('Ícone / GIF carregado!');
       } catch (err) {
         showToast(err.message || 'Erro ao enviar ícone.', 'error');
@@ -2291,10 +2304,12 @@ function initEventHandlers() {
           showToast('Novo link adicionado!');
         }
 
+        hasPendingLinkIconUpload = false;
         saveLocalCache();
         closeLinkEditModal();
         renderAdminLinksList();
         renderPublicView();
+        syncUnusedLinkIcons();
 
         const badge = document.getElementById('linksCountBadge');
         if (badge) badge.textContent = appState.links.length;
@@ -2437,8 +2452,8 @@ function initEventHandlers() {
         saveLocalCache();
         if (currentSession && isSupabaseConfigured()) {
           await AuthDB.saveProfileAndSettings(currentSession.user.id, appState);
-          if (previousAvatar && previousAvatar !== appState.profile.avatarUrl) {
-            AuthDB.deleteMediaByUrl(currentSession.user.id, previousAvatar);
+          if (previousAvatar !== appState.profile.avatarUrl) {
+            AuthDB.cleanupUnusedMedia(currentSession.user.id, 'avatars', [appState.profile.avatarUrl]);
           }
         }
         renderPublicView();
