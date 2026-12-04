@@ -56,7 +56,7 @@ function getRequestedUsernameFromUrl() {
 
   // Ignora subcaminhos internos
   const firstSegment = path.split('/')[0];
-  if (['css', 'js', 'assets', 'aemeath', 'logo', 'supabase'].includes(firstSegment.toLowerCase())) {
+  if (['css', 'js', 'assets', 'aemeath', 'logo', 'wallpaper', 'supabase'].includes(firstSegment.toLowerCase())) {
     return null;
   }
 
@@ -101,10 +101,16 @@ function setActiveView(viewName) {
   if (notFoundView) notFoundView.style.display = viewName === 'not-found' ? 'flex' : 'none';
   if (pageWrapper) pageWrapper.style.display = viewName === 'profile' ? 'flex' : 'none';
 
+  document.body.classList.toggle('auth-screen-active', viewName === 'auth');
+
   if (viewName !== 'profile') {
     closeAdminModal(false);
     document.documentElement.setAttribute('data-theme', 'cyber-neon');
-    clearWallpaperVisual();
+    if (viewName === 'auth') {
+      applyAuthScreenWallpaper();
+    } else {
+      clearWallpaperVisual();
+    }
   }
 
   if (viewName === 'profile') {
@@ -130,11 +136,28 @@ function setActiveView(viewName) {
   refreshLucideIcons();
 }
 
+function applyAuthScreenWallpaper() {
+  const layer = document.getElementById('wallpaperLayer');
+  const overlayEl = document.getElementById('wallpaperOverlay');
+  if (layer) {
+    layer.style.backgroundImage = 'url("/Wallpaper/Wallpaper.jpg")';
+    layer.style.backgroundPosition = 'center 22%';
+    layer.style.filter = 'none';
+    layer.classList.add('active');
+  }
+  if (overlayEl) {
+    overlayEl.style.backgroundColor = 'rgba(8, 6, 20, 0.44)';
+    overlayEl.classList.add('active');
+  }
+}
+
 function clearWallpaperVisual() {
   const layer = document.getElementById('wallpaperLayer');
   const overlayEl = document.getElementById('wallpaperOverlay');
   if (layer) {
     layer.style.backgroundImage = 'none';
+    layer.style.backgroundPosition = '';
+    layer.style.filter = '';
     layer.classList.remove('active');
   }
   if (overlayEl) overlayEl.classList.remove('active');
@@ -1107,6 +1130,7 @@ function applyWallpaper(wallpaperUrl, blur = 0, overlay = 40, shouldSync = true,
     if (layer) {
       const cssSafe = safeWp.replace(/["'()\\\n\r]/g, '');
       layer.style.backgroundImage = `url("${cssSafe}")`;
+      layer.style.backgroundPosition = 'center';
       layer.style.filter = `blur(${appState.settings.wallpaperBlur}px)`;
       layer.classList.add('active');
     }

@@ -33,7 +33,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=17">
+  <link rel="stylesheet" href="/css/style.css?v=18">
 </head>
 <body>
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
@@ -151,7 +151,10 @@
           <input type="email" id="signupEmail" class="input-field" required autocomplete="email" placeholder="voce@email.com">
         </div>
         <div class="form-group">
-          <label for="signupPassword">Senha (mín. 8 caracteres, letras, números e caractere especial) *</label>
+          <label for="signupPassword" class="label-stacked">
+            <span>Senha *</span>
+            <span class="label-hint">(mín. 8 caracteres, letras, números e caracteres especiais)</span>
+          </label>
           <input type="password" id="signupPassword" class="input-field" required minlength="8" autocomplete="new-password" placeholder="Ex.: Aemeath@2026">
         </div>
         <button type="submit" id="btnSignupSubmit" class="btn btn-primary full-width">
@@ -632,7 +635,10 @@
 
               <form id="changePasswordForm" class="auth-form">
                 <div class="form-group">
-                  <label for="newAccountPassword">Nova Senha (mín. 8 caracteres, letras, números e caractere especial)</label>
+                  <label for="newAccountPassword" class="label-stacked">
+                    <span>Nova Senha</span>
+                    <span class="label-hint">(mín. 8 caracteres, letras, números e caracteres especiais)</span>
+                  </label>
                   <input type="password" id="newAccountPassword" class="input-field" required minlength="8" autocomplete="new-password" placeholder="Digite a nova senha">
                 </div>
                 <div class="form-group">
@@ -857,7 +863,10 @@
 
       <form id="passwordResetForm" class="modal-body auth-form">
         <div class="form-group">
-          <label for="recoveryNewPassword">Nova Senha (mín. 8 caracteres, letras, números e caractere especial) *</label>
+          <label for="recoveryNewPassword" class="label-stacked">
+            <span>Nova Senha *</span>
+            <span class="label-hint">(mín. 8 caracteres, letras, números e caracteres especiais)</span>
+          </label>
           <input type="password" id="recoveryNewPassword" class="input-field" required minlength="8" autocomplete="new-password" placeholder="Digite sua nova senha">
         </div>
         <div class="form-group">
@@ -948,9 +957,9 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Scripts: Ícones, Configuração Supabase, Auth/DB e Aplicação Principal -->
-  <script src="/js/platform-icons.js?v=17"></script>
-  <script src="/js/supabase-config.js?v=17"></script>
-  <script src="/js/auth-db.js?v=17"></script>
-  <script src="/js/app.js?v=17"></script>
+  <script src="/js/platform-icons.js?v=18"></script>
+  <script src="/js/supabase-config.js?v=18"></script>
+  <script src="/js/auth-db.js?v=18"></script>
+  <script src="/js/app.js?v=18"></script>
 </body>
 </html>
