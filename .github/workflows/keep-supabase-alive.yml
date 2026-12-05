@@ -1,0 +1,29 @@
+name: Keep Supabase Alive
+
+on:
+  schedule:
+    # Executa a cada 4 dias às 12:00 UTC (evita pausa de 7 dias de inatividade no plano Free)
+    - cron: '0 12 */4 * *'
+  workflow_dispatch: # Permite executar manualmente pela aba Actions do GitHub
+
+permissions: {}
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST API
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://pxriybemryiksqdwhtxt.supabase.co' }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_ANON_KEY || 'sb_publishable_uVi_2y7OryeIBKvtHCXKzA_UbeIN4Yo' }}
+        run: |
+          HTTP_STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
+            "${SUPABASE_URL}/rest/v1/profiles?select=id&limit=1" \
+            -H "apikey: ${SUPABASE_KEY}")
+
+          echo "Supabase ping HTTP status: ${HTTP_STATUS}"
+          if [ "${HTTP_STATUS}" -lt 200 ] || [ "${HTTP_STATUS}" -ge 300 ]; then
+            echo "Falha ao consultar o Supabase (HTTP ${HTTP_STATUS})."
+            exit 1
+          fi
+          echo "Supabase ativo e respondendo normalmente!"
