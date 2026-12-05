@@ -692,6 +692,11 @@ button, input, textarea, select {
   height: 22px;
 }
 
+.link-icon-box svg.icon-portrait-svg {
+  width: 32px;
+  height: 32px;
+}
+
 .link-icon-img {
   width: 100%;
   height: 100%;
@@ -3375,6 +3380,11 @@ button.link-card-copy {
   z-index: 1;
 }
 
+.carousel-3d-orb svg.icon-portrait-svg {
+  width: 56px;
+  height: 56px;
+}
+
 .carousel-3d-orb .link-icon-img {
   width: 100%;
   height: 100%;
@@ -3498,6 +3508,10 @@ body.preview-mobile-frame .carousel-3d-stage {
   .carousel-3d-orb svg {
     width: 30px;
     height: 30px;
+  }
+  .carousel-3d-orb svg.icon-portrait-svg {
+    width: 48px;
+    height: 48px;
   }
 }
 
