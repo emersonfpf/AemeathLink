@@ -86,6 +86,7 @@ const AuthDB = (() => {
         category: l.category || '',
         linkType: l.link_type === 'copy' ? 'copy' : 'url',
         copyValue: l.copy_value || '',
+        displayMode: l.display_mode === 'carousel' ? 'carousel' : 'list',
         expiresAt: l.expires_at || null,
         highlight: Boolean(l.highlight),
         active: l.active !== false,
@@ -393,28 +394,49 @@ const AuthDB = (() => {
     return { ok: true };
   }
 
+  function isMissingDisplayModeColumnError(error) {
+    if (!error) return false;
+    const msg = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`.toLowerCase();
+    return msg.includes('display_mode') && (error.code === '42703' || error.code === 'PGRST204' || msg.includes('column') || msg.includes('schema cache'));
+  }
+
   async function createLink(userId, linkObj, position = 0) {
     const client = getSupabaseClient();
     if (!client || !userId) return null;
 
-    const { data, error } = await client
+    const displayMode = linkObj.displayMode === 'carousel' ? 'carousel' : 'list';
+    const basePayload = {
+      profile_id: userId,
+      title: linkObj.title,
+      url: linkObj.linkType === 'copy' ? '' : (linkObj.url || ''),
+      subtitle: linkObj.subtitle || '',
+      icon: linkObj.icon || '',
+      category: linkObj.category || '',
+      link_type: linkObj.linkType === 'copy' ? 'copy' : 'url',
+      copy_value: linkObj.linkType === 'copy' ? (linkObj.copyValue || '') : '',
+      display_mode: displayMode,
+      expires_at: linkObj.expiresAt || null,
+      highlight: Boolean(linkObj.highlight),
+      active: linkObj.active !== false,
+      position
+    };
+
+    let { data, error } = await client
       .from('links')
-      .insert({
-        profile_id: userId,
-        title: linkObj.title,
-        url: linkObj.linkType === 'copy' ? '' : (linkObj.url || ''),
-        subtitle: linkObj.subtitle || '',
-        icon: linkObj.icon || '',
-        category: linkObj.category || '',
-        link_type: linkObj.linkType === 'copy' ? 'copy' : 'url',
-        copy_value: linkObj.linkType === 'copy' ? (linkObj.copyValue || '') : '',
-        expires_at: linkObj.expiresAt || null,
-        highlight: Boolean(linkObj.highlight),
-        active: linkObj.active !== false,
-        position
-      })
+      .insert(basePayload)
       .select()
       .single();
+
+    if (error && isMissingDisplayModeColumnError(error)) {
+      if (displayMode === 'carousel') {
+        throw new Error('Execute o script supabase/v3-carousel-upgrade.sql no SQL Editor do Supabase para salvar links no Carrossel 3D.');
+      }
+      const fallbackPayload = { ...basePayload };
+      delete fallbackPayload.display_mode;
+      const retry = await client.from('links').insert(fallbackPayload).select().single();
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) throw error;
     return data;
@@ -424,23 +446,38 @@ const AuthDB = (() => {
     const client = getSupabaseClient();
     if (!client || !linkId) return null;
 
-    const { data, error } = await client
+    const displayMode = linkObj.displayMode === 'carousel' ? 'carousel' : 'list';
+    const basePayload = {
+      title: linkObj.title,
+      url: linkObj.linkType === 'copy' ? '' : (linkObj.url || ''),
+      subtitle: linkObj.subtitle || '',
+      icon: linkObj.icon || '',
+      category: linkObj.category || '',
+      link_type: linkObj.linkType === 'copy' ? 'copy' : 'url',
+      copy_value: linkObj.linkType === 'copy' ? (linkObj.copyValue || '') : '',
+      display_mode: displayMode,
+      expires_at: linkObj.expiresAt || null,
+      highlight: Boolean(linkObj.highlight),
+      active: linkObj.active !== false
+    };
+
+    let { data, error } = await client
       .from('links')
-      .update({
-        title: linkObj.title,
-        url: linkObj.linkType === 'copy' ? '' : (linkObj.url || ''),
-        subtitle: linkObj.subtitle || '',
-        icon: linkObj.icon || '',
-        category: linkObj.category || '',
-        link_type: linkObj.linkType === 'copy' ? 'copy' : 'url',
-        copy_value: linkObj.linkType === 'copy' ? (linkObj.copyValue || '') : '',
-        expires_at: linkObj.expiresAt || null,
-        highlight: Boolean(linkObj.highlight),
-        active: linkObj.active !== false
-      })
+      .update(basePayload)
       .eq('id', linkId)
       .select()
       .single();
+
+    if (error && isMissingDisplayModeColumnError(error)) {
+      if (displayMode === 'carousel') {
+        throw new Error('Execute o script supabase/v3-carousel-upgrade.sql no SQL Editor do Supabase para salvar links no Carrossel 3D.');
+      }
+      const fallbackPayload = { ...basePayload };
+      delete fallbackPayload.display_mode;
+      const retry = await client.from('links').update(fallbackPayload).eq('id', linkId).select().single();
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) throw error;
     return data;

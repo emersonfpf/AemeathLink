@@ -45,6 +45,19 @@ let authBootstrapped = false;
 let loadedDashboardUserId = null;
 let lastAdminTab = 'tab-links';
 let hasPendingLinkIconUpload = false;
+let adminLinksFilter = 'all';
+
+const carousel3dState = {
+  links: [],
+  activeIndex: 0,
+  hoverDir: 0,
+  hoverTimer: null,
+  repeatTimer: null,
+  stageBound: false,
+  touchStartX: null,
+  touchStartY: null,
+  wheelCooldown: 0
+};
 
 /* ========================================================
    ROTEAMENTO: EXTRAI USUARIO DA URL (/usuario, /@usuario OU ?u=usuario)
@@ -111,6 +124,7 @@ function setActiveView(viewName) {
 
   if (viewName !== 'profile') {
     closeAdminModal(false);
+    stopCarouselHoverScroll();
     document.body.classList.remove('preview-mobile-frame', 'font-style-modern', 'font-style-cyber', 'font-style-elegant');
     document.documentElement.style.removeProperty('--card-alpha');
     stopBgEffectAnimation();
@@ -194,7 +208,9 @@ function loadLocalState(requestedUser = null) {
       return {
         profile: { ...CLEAN_INITIAL_DATA.profile, ...(parsed.profile || {}) },
         settings: { ...CLEAN_INITIAL_DATA.settings, ...(parsed.settings || {}) },
-        links: Array.isArray(parsed.links) ? parsed.links : []
+        links: Array.isArray(parsed.links)
+          ? parsed.links.map(l => ({ ...l, displayMode: l.displayMode === 'carousel' ? 'carousel' : 'list' }))
+          : []
       };
     }
   } catch (err) {
@@ -992,15 +1008,339 @@ function getInitials(name) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+function stopCarouselHoverScroll() {
+  if (carousel3dState.hoverTimer) {
+    clearTimeout(carousel3dState.hoverTimer);
+    carousel3dState.hoverTimer = null;
+  }
+  if (carousel3dState.repeatTimer) {
+    clearInterval(carousel3dState.repeatTimer);
+    carousel3dState.repeatTimer = null;
+  }
+  carousel3dState.hoverDir = 0;
+}
+
+function stepCarousel3d(dir) {
+  const n = carousel3dState.links.length;
+  if (n <= 1) return;
+
+  if (n === 2) {
+    if (dir > 0 && carousel3dState.activeIndex === 0) {
+      carousel3dState.activeIndex = 1;
+    } else if (dir < 0 && carousel3dState.activeIndex === 1) {
+      carousel3dState.activeIndex = 0;
+    } else {
+      carousel3dState.activeIndex = carousel3dState.activeIndex === 0 ? 1 : 0;
+    }
+  } else {
+    carousel3dState.activeIndex = (carousel3dState.activeIndex + (dir > 0 ? 1 : -1) + n) % n;
+  }
+
+  updateCarousel3dPositions();
+}
+
+function goToCarousel3dIndex(targetIndex) {
+  const n = carousel3dState.links.length;
+  if (n === 0) return;
+  const clamped = ((targetIndex % n) + n) % n;
+  if (clamped === carousel3dState.activeIndex) return;
+  carousel3dState.activeIndex = clamped;
+  updateCarousel3dPositions();
+}
+
+function scheduleCarouselHoverScroll(dir) {
+  const n = carousel3dState.links.length;
+  if (n <= 1) return;
+  if (carousel3dState.hoverDir === dir) return;
+
+  stopCarouselHoverScroll();
+  carousel3dState.hoverDir = dir;
+
+  carousel3dState.hoverTimer = setTimeout(() => {
+    if (carousel3dState.hoverDir !== dir) return;
+    stepCarousel3d(dir);
+
+    if (carousel3dState.links.length >= 3) {
+      carousel3dState.repeatTimer = setInterval(() => {
+        if (carousel3dState.hoverDir !== dir) {
+          stopCarouselHoverScroll();
+          return;
+        }
+        stepCarousel3d(dir);
+      }, 920);
+    } else {
+      // Com apenas 2 itens, troca uma vez suavemente e para (o outro vai para o lado oposto)
+      stopCarouselHoverScroll();
+    }
+  }, 115);
+}
+
+function bindCarousel3dStageEvents() {
+  if (carousel3dState.stageBound) return;
+  const stage = document.getElementById('carousel3dStage');
+  if (!stage) return;
+  carousel3dState.stageBound = true;
+
+  // Hover no ícone seguinte/anterior gira o carrossel lateralmente sem barra de rolagem
+  stage.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    if (carousel3dState.links.length <= 1) return;
+
+    const itemEl = e.target.closest('.carousel-3d-item');
+    if (itemEl) {
+      const slot = itemEl.dataset.slot;
+      if (slot === 'right') {
+        scheduleCarouselHoverScroll(1);
+        return;
+      }
+      if (slot === 'left') {
+        scheduleCarouselHoverScroll(-1);
+        return;
+      }
+      if (slot === 'center') {
+        stopCarouselHoverScroll();
+        return;
+      }
+    }
+
+    // Se o ponteiro saiu da zona lateral ativa (ex.: foi para o centro ou borda), interrompe
+    if (carousel3dState.hoverDir !== 0) {
+      const rect = stage.getBoundingClientRect();
+      const relX = e.clientX - rect.left;
+      const centerX = rect.width / 2;
+      const inRightZone = relX > centerX + 46 && relX < rect.width - 8;
+      const inLeftZone = relX < centerX - 46 && relX > 8;
+      if (
+        (carousel3dState.hoverDir === 1 && !inRightZone) ||
+        (carousel3dState.hoverDir === -1 && !inLeftZone)
+      ) {
+        stopCarouselHoverScroll();
+      }
+    }
+  });
+
+  stage.addEventListener('pointerleave', () => {
+    stopCarouselHoverScroll();
+  });
+
+  // Suporte a swipe em telas sensíveis ao toque (mobile)
+  stage.addEventListener('touchstart', (e) => {
+    if (!e.touches || e.touches.length !== 1) return;
+    carousel3dState.touchStartX = e.touches[0].clientX;
+    carousel3dState.touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+
+  stage.addEventListener('touchend', (e) => {
+    if (carousel3dState.touchStartX === null || !e.changedTouches || !e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - carousel3dState.touchStartX;
+    const dy = e.changedTouches[0].clientY - carousel3dState.touchStartY;
+    carousel3dState.touchStartX = null;
+    carousel3dState.touchStartY = null;
+
+    if (Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(dy)) {
+      stepCarousel3d(dx < 0 ? 1 : -1);
+    }
+  }, { passive: true });
+
+  // Suporte a rolagem horizontal no trackpad ou Shift + scroll
+  stage.addEventListener('wheel', (e) => {
+    if (carousel3dState.links.length <= 1) return;
+    const horiz = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
+    if (Math.abs(horiz) < 16) return;
+    e.preventDefault();
+    const now = Date.now();
+    if (now < carousel3dState.wheelCooldown) return;
+    carousel3dState.wheelCooldown = now + 360;
+    stepCarousel3d(horiz > 0 ? 1 : -1);
+  }, { passive: false });
+
+  // Suporte a setas do teclado para acessibilidade
+  stage.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      stepCarousel3d(1);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      stepCarousel3d(-1);
+    }
+  });
+}
+
+function updateCarousel3dPositions() {
+  const stage = document.getElementById('carousel3dStage');
+  const titleEl = document.getElementById('carousel3dTitle');
+  const subtitleEl = document.getElementById('carousel3dSubtitle');
+  const dotsEl = document.getElementById('carousel3dDots');
+  if (!stage) return;
+
+  const links = carousel3dState.links;
+  const n = links.length;
+  if (n === 0) return;
+
+  const activeIdx = ((carousel3dState.activeIndex % n) + n) % n;
+  carousel3dState.activeIndex = activeIdx;
+
+  const items = stage.querySelectorAll('.carousel-3d-item');
+  items.forEach((el, idx) => {
+    let slot = 'hidden-right';
+    if (n === 1) {
+      slot = 'center';
+    } else if (n === 2) {
+      if (idx === activeIdx) {
+        slot = 'center';
+      } else {
+        slot = activeIdx === 0 ? 'right' : 'left';
+      }
+    } else {
+      let diff = (idx - activeIdx + n) % n;
+      if (diff > n / 2) diff -= n;
+
+      if (diff === 0) slot = 'center';
+      else if (diff === -1) slot = 'left';
+      else if (diff === 1) slot = 'right';
+      else if (diff < -1) slot = 'hidden-left';
+      else slot = 'hidden-right';
+    }
+
+    el.dataset.slot = slot;
+    el.setAttribute('aria-current', slot === 'center' ? 'true' : 'false');
+    el.tabIndex = slot === 'center' ? 0 : -1;
+  });
+
+  const activeLink = links[activeIdx];
+  if (activeLink) {
+    const isCopyCard = activeLink.linkType === 'copy';
+    const subText = activeLink.subtitle || (isCopyCard ? 'Clique no ícone para copiar' : '');
+    if (titleEl) titleEl.textContent = activeLink.title || '';
+    if (subtitleEl) {
+      subtitleEl.textContent = subText;
+      subtitleEl.style.display = subText ? 'block' : 'none';
+    }
+  }
+
+  if (dotsEl) {
+    dotsEl.querySelectorAll('.carousel-3d-dot').forEach((dot, idx) => {
+      const isCurrent = idx === activeIdx;
+      dot.classList.toggle('active', isCurrent);
+      dot.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
+    });
+  }
+}
+
+function renderCarouselLinks(carouselLinks) {
+  const section = document.getElementById('carouselLinksSection');
+  const stage = document.getElementById('carousel3dStage');
+  const dotsEl = document.getElementById('carousel3dDots');
+  if (!section || !stage) return;
+
+  stopCarouselHoverScroll();
+
+  const prevActiveId = carousel3dState.links[carousel3dState.activeIndex]?.id || null;
+  carousel3dState.links = carouselLinks || [];
+
+  if (carousel3dState.links.length === 0) {
+    section.style.display = 'none';
+    stage.innerHTML = '';
+    if (dotsEl) dotsEl.innerHTML = '';
+    carousel3dState.activeIndex = 0;
+    return;
+  }
+
+  // Preserva o item centralizado caso ele continue no carrossel após edição
+  const preservedIdx = prevActiveId
+    ? carousel3dState.links.findIndex(l => l.id === prevActiveId)
+    : -1;
+  if (preservedIdx !== -1) {
+    carousel3dState.activeIndex = preservedIdx;
+  } else if (carousel3dState.activeIndex >= carousel3dState.links.length) {
+    carousel3dState.activeIndex = 0;
+  }
+
+  section.style.display = 'flex';
+  stage.innerHTML = '';
+
+  carousel3dState.links.forEach((link, idx) => {
+    const isCopyCard = link.linkType === 'copy';
+    const item = document.createElement(isCopyCard ? 'button' : 'a');
+    item.className = `carousel-3d-item ${isCopyCard ? 'carousel-3d-copy' : ''} ${link.highlight ? 'highlighted' : ''}`;
+    item.dataset.id = link.id;
+    item.dataset.index = String(idx);
+    item.title = link.title || '';
+    item.setAttribute('aria-label', isCopyCard ? `Copiar ${link.title}` : `Abrir ${link.title}`);
+
+    if (isCopyCard) {
+      item.type = 'button';
+    } else {
+      item.href = formatUrl(link.url);
+      item.target = '_blank';
+      item.rel = 'noopener noreferrer';
+    }
+
+    item.addEventListener('click', (e) => {
+      const slot = item.dataset.slot;
+      if (slot !== 'center') {
+        e.preventDefault();
+        stopCarouselHoverScroll();
+        stepCarousel3d(slot === 'left' ? -1 : 1);
+        return;
+      }
+      registerLinkClick(link.id);
+      if (isCopyCard) {
+        copyToClipboard(link.copyValue || '', `"${link.title}" copiado!`);
+      }
+    });
+
+    const iconHtml = formatIconHtml(link.icon);
+    item.innerHTML = `
+      <span class="carousel-3d-orb">
+        ${iconHtml}
+      </span>
+      ${isCopyCard ? '<span class="carousel-orb-copy-badge" aria-hidden="true"><i data-lucide="copy"></i></span>' : ''}
+    `;
+
+    stage.appendChild(item);
+  });
+
+  if (dotsEl) {
+    dotsEl.innerHTML = '';
+    if (carousel3dState.links.length > 1) {
+      dotsEl.style.display = 'flex';
+      carousel3dState.links.forEach((link, idx) => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'carousel-3d-dot';
+        dot.title = link.title || `Item ${idx + 1}`;
+        dot.setAttribute('aria-label', `Ir para ${link.title || `item ${idx + 1}`}`);
+        dot.addEventListener('click', () => {
+          stopCarouselHoverScroll();
+          goToCarousel3dIndex(idx);
+        });
+        dotsEl.appendChild(dot);
+      });
+    } else {
+      dotsEl.style.display = 'none';
+    }
+  }
+
+  bindCarousel3dStageEvents();
+  updateCarousel3dPositions();
+}
+
 function renderLinksList(links) {
   const container = document.getElementById('linksList');
+  const linksSection = container ? container.closest('.links-section') : null;
   const emptyState = document.getElementById('emptyLinksState');
   if (!container) return;
   container.innerHTML = '';
 
   const activeLinks = (links || []).filter(l => l.active !== false && !isLinkExpired(l));
+  const carouselLinks = activeLinks.filter(l => l.displayMode === 'carousel');
+  const listLinks = activeLinks.filter(l => l.displayMode !== 'carousel');
+
+  renderCarouselLinks(carouselLinks);
 
   if (activeLinks.length === 0) {
+    if (linksSection) linksSection.style.display = 'block';
     if (emptyState) {
       emptyState.style.display = 'block';
       const btn = emptyState.querySelector('button');
@@ -1016,13 +1356,23 @@ function renderLinksList(links) {
         if (btn) btn.style.display = 'none';
       }
     }
+    refreshLucideIcons();
     return;
   }
+
   if (emptyState) emptyState.style.display = 'none';
+
+  if (listLinks.length === 0) {
+    if (linksSection) linksSection.style.display = 'none';
+    refreshLucideIcons();
+    return;
+  }
+
+  if (linksSection) linksSection.style.display = 'block';
 
   let currentCategory = null;
 
-  activeLinks.forEach(link => {
+  listLinks.forEach(link => {
     if (link.category && link.category.trim() !== '' && link.category !== currentCategory) {
       currentCategory = link.category.trim();
       const catHeader = document.createElement('div');
@@ -2262,6 +2612,19 @@ function renderAdminLinksList() {
   container.innerHTML = '';
 
   const links = appState.links || [];
+  const carouselCount = links.filter(l => l.displayMode === 'carousel').length;
+  const listCount = links.length - carouselCount;
+
+  const countAllEl = document.getElementById('filterCountAll');
+  const countListEl = document.getElementById('filterCountList');
+  const countCarouselEl = document.getElementById('filterCountCarousel');
+  if (countAllEl) countAllEl.textContent = String(links.length);
+  if (countListEl) countListEl.textContent = String(listCount);
+  if (countCarouselEl) countCarouselEl.textContent = String(carouselCount);
+
+  document.querySelectorAll('.admin-filter-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.filter === adminLinksFilter);
+  });
 
   if (links.length === 0) {
     container.innerHTML = `
@@ -2269,17 +2632,43 @@ function renderAdminLinksList() {
         <p>Você ainda não possui nenhum link. Clique em <strong>"Novo Link"</strong> para adicionar!</p>
       </div>
     `;
+    refreshLucideIcons();
     return;
   }
 
-  links.forEach((link, index) => {
+  const visibleEntries = links
+    .map((link, realIndex) => ({ link, realIndex }))
+    .filter(({ link }) => {
+      if (adminLinksFilter === 'carousel') return link.displayMode === 'carousel';
+      if (adminLinksFilter === 'list') return link.displayMode !== 'carousel';
+      return true;
+    });
+
+  if (visibleEntries.length === 0) {
+    const emptyMsg = adminLinksFilter === 'carousel'
+      ? 'Nenhum link no <strong>Carrossel 3D</strong> ainda. Clique no ícone de órbita em qualquer link existente para enviá-lo para cá!'
+      : 'Nenhum link na <strong>Lista</strong> no momento.';
+    container.innerHTML = `
+      <div class="empty-state">
+        <p>${emptyMsg}</p>
+      </div>
+    `;
+    refreshLucideIcons();
+    return;
+  }
+
+  visibleEntries.forEach(({ link, realIndex }, visiblePos) => {
     const expired = isLinkExpired(link);
     const isCopyCard = link.linkType === 'copy';
+    const isCarousel = link.displayMode === 'carousel';
+    const prevRealIndex = visiblePos > 0 ? visibleEntries[visiblePos - 1].realIndex : null;
+    const nextRealIndex = visiblePos < visibleEntries.length - 1 ? visibleEntries[visiblePos + 1].realIndex : null;
+
     const item = document.createElement('div');
     item.className = `admin-link-item ${(!link.active || expired) ? 'inactive' : ''}`;
     item.draggable = true;
     item.dataset.id = link.id;
-    item.dataset.index = index;
+    item.dataset.index = String(realIndex);
 
     const iconHtml = formatIconHtml(link.icon);
     const scheduleBadge = link.expiresAt
@@ -2298,6 +2687,7 @@ function renderAdminLinksList() {
         <div class="admin-link-info">
           <div class="admin-link-title-row">
             <span class="admin-link-title">${escapeHtml(link.title)}</span>
+            ${isCarousel ? '<span class="badge-carousel-pill">◎ 3D</span>' : ''}
             ${isCopyCard ? '<span class="badge-copy-pill">COPIAR</span>' : ''}
             ${link.highlight ? '<span class="badge-featured">✦ RARO</span>' : ''}
             ${scheduleBadge}
@@ -2306,11 +2696,15 @@ function renderAdminLinksList() {
         </div>
       </div>
       <div class="admin-link-actions">
-        <button class="btn-ctrl btn-move-up" title="Mover para cima" ${index === 0 ? 'disabled style="opacity:0.3;cursor:not-allowed;"' : ''}>
+        <button class="btn-ctrl btn-move-up" title="Mover para cima" ${prevRealIndex === null ? 'disabled style="opacity:0.3;cursor:not-allowed;"' : ''}>
           <i data-lucide="arrow-up"></i>
         </button>
-        <button class="btn-ctrl btn-move-down" title="Mover para baixo" ${index === links.length - 1 ? 'disabled style="opacity:0.3;cursor:not-allowed;"' : ''}>
+        <button class="btn-ctrl btn-move-down" title="Mover para baixo" ${nextRealIndex === null ? 'disabled style="opacity:0.3;cursor:not-allowed;"' : ''}>
           <i data-lucide="arrow-down"></i>
+        </button>
+
+        <button class="btn-ctrl btn-toggle-display ${isCarousel ? 'in-carousel' : ''}" title="${isCarousel ? 'No Carrossel 3D — clique para mover para a Lista' : 'Na Lista — clique para mover para o Carrossel 3D'}">
+          <i data-lucide="${isCarousel ? 'list' : 'orbit'}"></i>
         </button>
         
         <label class="switch-control" title="${link.active ? 'Link visível' : 'Link oculto'}">
@@ -2330,15 +2724,41 @@ function renderAdminLinksList() {
 
     const btnUp = item.querySelector('.btn-move-up');
     const btnDown = item.querySelector('.btn-move-down');
+    const btnToggleDisplay = item.querySelector('.btn-toggle-display');
     const toggleActive = item.querySelector('.toggle-active-checkbox');
     const btnEdit = item.querySelector('.btn-edit');
     const btnDelete = item.querySelector('.btn-delete');
 
-    if (btnUp && index > 0) {
-      btnUp.addEventListener('click', () => moveLink(index, index - 1));
+    if (btnUp && prevRealIndex !== null) {
+      btnUp.addEventListener('click', () => moveLink(realIndex, prevRealIndex));
     }
-    if (btnDown && index < links.length - 1) {
-      btnDown.addEventListener('click', () => moveLink(index, index + 1));
+    if (btnDown && nextRealIndex !== null) {
+      btnDown.addEventListener('click', () => moveLink(realIndex, nextRealIndex));
+    }
+
+    if (btnToggleDisplay) {
+      btnToggleDisplay.addEventListener('click', async () => {
+        const previousMode = link.displayMode === 'carousel' ? 'carousel' : 'list';
+        const nextMode = previousMode === 'carousel' ? 'list' : 'carousel';
+        link.displayMode = nextMode;
+        renderAdminLinksList();
+        renderPublicView();
+        saveLocalCache();
+
+        if (currentSession && isSupabaseConfigured() && isUuid(link.id)) {
+          try {
+            await AuthDB.updateLink(link.id, link);
+          } catch (err) {
+            link.displayMode = previousMode;
+            renderAdminLinksList();
+            renderPublicView();
+            saveLocalCache();
+            showToast(err.message || 'Erro ao atualizar modo de exibição na nuvem.', 'error');
+            return;
+          }
+        }
+        showToast(nextMode === 'carousel' ? `"${link.title}" movido para o Carrossel 3D!` : `"${link.title}" movido para a Lista!`);
+      });
     }
 
     if (toggleActive) {
@@ -2444,6 +2864,15 @@ async function deleteLink(linkId) {
 /* ========================================================
    MODAL DE ADICIONAR / EDITAR LINK
    ======================================================== */
+function setLinkModalDisplayMode(mode = 'list') {
+  const normalized = mode === 'carousel' ? 'carousel' : 'list';
+  const input = document.getElementById('linkInputDisplayMode');
+  if (input) input.value = normalized;
+  document.querySelectorAll('.display-mode-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.displayMode === normalized);
+  });
+}
+
 function setLinkModalType(type = 'url') {
   const mode = type === 'copy' ? 'copy' : 'url';
   const typeInput = document.getElementById('linkInputType');
@@ -2476,6 +2905,7 @@ function openLinkEditModal(linkId = null) {
   currentSelectedPlatformKey = null;
   hasPendingLinkIconUpload = false;
   setLinkModalType('url');
+  setLinkModalDisplayMode(adminLinksFilter === 'carousel' ? 'carousel' : 'list');
   if (detectBadge) detectBadge.style.display = 'none';
   if (previewBox) previewBox.style.display = 'none';
   if (prefixTag) prefixTag.textContent = 'https://';
@@ -2489,6 +2919,7 @@ function openLinkEditModal(linkId = null) {
     if (!link) return;
     const isCopy = link.linkType === 'copy';
     setLinkModalType(isCopy ? 'copy' : 'url');
+    setLinkModalDisplayMode(link.displayMode === 'carousel' ? 'carousel' : 'list');
     titleEl.textContent = 'Editar Card';
     document.getElementById('editLinkId').value = link.id;
     document.getElementById('linkInputTitle').value = link.title || '';
@@ -2705,6 +3136,21 @@ function initEventHandlers() {
     });
   });
 
+  // Alternar modo de exibição no modal (Lista vs Carrossel 3D)
+  document.querySelectorAll('.display-mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setLinkModalDisplayMode(btn.dataset.displayMode);
+    });
+  });
+
+  // Filtro de exibição no painel de links (Todos / Lista / Carrossel 3D)
+  document.querySelectorAll('.admin-filter-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      adminLinksFilter = btn.dataset.filter || 'all';
+      renderAdminLinksList();
+    });
+  });
+
   const btnClearExpiresAt = document.getElementById('btnClearExpiresAt');
   if (btnClearExpiresAt) {
     btnClearExpiresAt.addEventListener('click', () => {
@@ -2804,6 +3250,7 @@ function initEventHandlers() {
       e.preventDefault();
       const id = document.getElementById('editLinkId').value;
       const linkType = (document.getElementById('linkInputType')?.value === 'copy') ? 'copy' : 'url';
+      const displayMode = (document.getElementById('linkInputDisplayMode')?.value === 'carousel') ? 'carousel' : 'list';
       const title = document.getElementById('linkInputTitle').value.trim();
       const rawUrl = document.getElementById('linkInputUrl').value.trim();
       const copyValue = (document.getElementById('linkInputCopyValue')?.value || '').trim();
@@ -2857,6 +3304,7 @@ function initEventHandlers() {
         icon,
         category,
         linkType,
+        displayMode,
         copyValue: linkType === 'copy' ? copyValue : '',
         expiresAt,
         highlight,

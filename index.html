@@ -33,7 +33,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=21">
+  <link rel="stylesheet" href="/css/style.css?v=23">
 </head>
 <body>
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
@@ -268,6 +268,18 @@
         </div>
       </section>
 
+      <!-- Painel de Rolagem Lateral 3D (Ícones Redondos — 3 por vez) -->
+      <section id="carouselLinksSection" class="carousel-links-section" style="display: none;" aria-label="Links em Carrossel 3D">
+        <div id="carousel3dStage" class="carousel-3d-stage" tabindex="0" role="region" aria-roledescription="carrossel 3D" aria-label="Painel giratório de links">
+          <!-- Ícones redondos gerados dinamicamente via JS -->
+        </div>
+        <div id="carousel3dMeta" class="carousel-3d-meta">
+          <span id="carousel3dTitle" class="carousel-3d-title"></span>
+          <span id="carousel3dSubtitle" class="carousel-3d-subtitle"></span>
+        </div>
+        <div id="carousel3dDots" class="carousel-3d-dots" aria-label="Indicadores do carrossel"></div>
+      </section>
+
       <!-- Embed de Mídia em Destaque (Spotify ou YouTube) -->
       <section id="featuredMediaContainer" class="featured-media-section" style="display: none;" aria-label="Mídia em Destaque"></section>
 
@@ -362,6 +374,18 @@
             <button id="addNewLinkBtn" class="btn btn-primary btn-sm">
               <i data-lucide="plus"></i>
               <span>Novo Link</span>
+            </button>
+          </div>
+
+          <div id="adminLinksFilterBar" class="admin-links-filter-bar" role="tablist" aria-label="Filtrar apresentação dos links">
+            <button type="button" class="admin-filter-pill active" data-filter="all">
+              Todos <span id="filterCountAll" class="filter-pill-count">0</span>
+            </button>
+            <button type="button" class="admin-filter-pill" data-filter="list">
+              <i data-lucide="list"></i> Lista <span id="filterCountList" class="filter-pill-count">0</span>
+            </button>
+            <button type="button" class="admin-filter-pill" data-filter="carousel">
+              <i data-lucide="orbit"></i> Carrossel 3D <span id="filterCountCarousel" class="filter-pill-count">0</span>
             </button>
           </div>
 
@@ -803,6 +827,21 @@
       <form id="linkForm" class="modal-body form-grid">
         <input type="hidden" id="editLinkId">
         <input type="hidden" id="linkInputType" value="url">
+        <input type="hidden" id="linkInputDisplayMode" value="list">
+
+        <!-- Modo de Apresentação: Lista Tradicional vs Carrossel 3D -->
+        <div class="form-group full-width">
+          <label>Onde Exibir na Página</label>
+          <div class="display-mode-switcher" role="tablist">
+            <button type="button" class="display-mode-btn active" data-display-mode="list">
+              <i data-lucide="list"></i> Lista de Links
+            </button>
+            <button type="button" class="display-mode-btn" data-display-mode="carousel">
+              <i data-lucide="orbit"></i> Carrossel 3D (Ícones Redondos)
+            </button>
+          </div>
+          <p class="helper-text">No Carrossel 3D, os links aparecem em ícones redondos (3 por vez) que giram ao passar o mouse.</p>
+        </div>
 
         <!-- Tipo do Card: Link Externo vs Copiar ao Clicar -->
         <div class="form-group full-width">
@@ -1113,9 +1152,9 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Scripts: Ícones, Configuração Supabase, Auth/DB e Aplicação Principal -->
-  <script src="/js/platform-icons.js?v=22"></script>
-  <script src="/js/supabase-config.js?v=22"></script>
-  <script src="/js/auth-db.js?v=22"></script>
-  <script src="/js/app.js?v=22"></script>
+  <script src="/js/platform-icons.js?v=23"></script>
+  <script src="/js/supabase-config.js?v=23"></script>
+  <script src="/js/auth-db.js?v=23"></script>
+  <script src="/js/app.js?v=23"></script>
 </body>
 </html>
