@@ -21,10 +21,10 @@
   <link rel="icon" type="image/gif" href="/Aemeath/happy.gif">
   <link rel="apple-touch-icon" href="/Aemeath/happy.gif">
 
-  <!-- Google Fonts: Plus Jakarta Sans, Orbitron & Inter -->
+  <!-- Google Fonts: Plus Jakarta Sans, Orbitron, Playfair Display & Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Orbitron:wght@600;800&family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -33,12 +33,14 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=20">
+  <link rel="stylesheet" href="/css/style.css?v=21">
 </head>
 <body>
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
   <div id="wallpaperLayer" class="wallpaper-layer" aria-hidden="true"></div>
   <div id="wallpaperOverlay" class="wallpaper-overlay" aria-hidden="true"></div>
+  <!-- Camada de Efeitos Animados (Sakura, Starlight, Neve, Cyber) -->
+  <canvas id="bgEffectCanvas" class="bg-effect-canvas" aria-hidden="true"></canvas>
 
   <!-- Ambient Stars & Cyber Glow -->
   <div class="ambient-stars" aria-hidden="true">
@@ -177,6 +179,12 @@
           <span>Discord</span>
         </button>
       </div>
+
+      <div class="auth-legal-footer">
+        <a href="/privacidade.html">Política de Privacidade</a>
+        <span>•</span>
+        <a href="/termos.html">Termos de Serviço</a>
+      </div>
     </section>
 
     <!-- Widget de Apoio / Doação LivePix (somente tela inicial) -->
@@ -260,6 +268,9 @@
         </div>
       </section>
 
+      <!-- Embed de Mídia em Destaque (Spotify ou YouTube) -->
+      <section id="featuredMediaContainer" class="featured-media-section" style="display: none;" aria-label="Mídia em Destaque"></section>
+
       <!-- Lista Dinâmica de Links -->
       <section class="links-section" aria-label="Lista de Links">
         <div id="linksList" class="links-list">
@@ -307,6 +318,9 @@
           </div>
         </div>
         <div class="modal-header-actions">
+          <button type="button" class="btn btn-secondary btn-sm btn-device-toggle" id="btnTogglePreviewDevice" title="Alternar prévia Mobile / Desktop">
+            <i data-lucide="smartphone"></i> <span>Mobile</span>
+          </button>
           <button class="btn btn-secondary btn-sm" id="btnPreviewPublic" title="Recolher painel">
             <i data-lucide="eye"></i> <span>Visualizar</span>
           </button>
@@ -353,6 +367,26 @@
 
           <div id="adminLinksContainer" class="admin-links-list">
             <!-- Gerado via JavaScript -->
+          </div>
+
+          <!-- Mídia em Destaque (Spotify ou YouTube) -->
+          <div class="featured-media-config-box">
+            <div class="section-title-wrap">
+              <div class="badge-icon"><i data-lucide="play-circle"></i></div>
+              <div>
+                <h4>Mídia em Destaque (Spotify ou YouTube)</h4>
+                <p class="tab-desc">Cole o link de uma música/playlist do Spotify ou vídeo/live do YouTube para exibir no seu cartão.</p>
+              </div>
+            </div>
+            <div class="featured-media-input-row">
+              <input type="url" id="inputFeaturedMediaUrl" class="input-field" placeholder="https://open.spotify.com/track/... ou https://youtu.be/...">
+              <button type="button" id="btnSaveFeaturedMedia" class="btn btn-primary btn-sm">
+                <i data-lucide="check"></i> Fixar
+              </button>
+              <button type="button" id="btnClearFeaturedMedia" class="btn btn-secondary btn-sm" title="Remover mídia em destaque">
+                <i data-lucide="trash-2"></i>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -597,6 +631,39 @@
               </div>
             </div>
 
+            <!-- EFEITOS ANIMADOS NO FUNDO -->
+            <div class="theme-extra-box">
+              <h4>Efeito Animado no Fundo</h4>
+              <p class="tab-desc">Partículas leves sobre o tema ou wallpaper:</p>
+              <div class="shape-options" id="bgEffectOptions">
+                <button type="button" class="shape-btn effect-btn active" data-effect="none">Desligado</button>
+                <button type="button" class="shape-btn effect-btn" data-effect="sakura">🌸 Sakura</button>
+                <button type="button" class="shape-btn effect-btn" data-effect="starlight">✦ Estrelas</button>
+                <button type="button" class="shape-btn effect-btn" data-effect="snow">❄ Neve</button>
+                <button type="button" class="shape-btn effect-btn" data-effect="cyber">⚡ Cyber</button>
+              </div>
+            </div>
+
+            <!-- GLASSMORPHISM (TRANSPARÊNCIA DO CARTÃO) & FONTES -->
+            <div class="theme-extra-box">
+              <div class="slider-control-group">
+                <div class="slider-label-row">
+                  <span><i data-lucide="layers"></i> Opacidade do Cartão (Glassmorphism)</span>
+                  <strong id="cardOpacityValueLabel">85%</strong>
+                </div>
+                <input type="range" id="cardOpacitySlider" min="25" max="100" value="85" class="range-slider">
+              </div>
+
+              <div class="font-style-block">
+                <h4>Estilo da Fonte</h4>
+                <div class="shape-options" id="fontStyleOptions">
+                  <button type="button" class="shape-btn font-btn active" data-font="modern">Moderna</button>
+                  <button type="button" class="shape-btn font-btn" data-font="cyber">Cyber Tech</button>
+                  <button type="button" class="shape-btn font-btn" data-font="elegant">Elegante</button>
+                </div>
+              </div>
+            </div>
+
             <!-- FORMATO DOS BOTÕES -->
             <div class="button-shape-selector">
               <h4>Estilo dos Botões</h4>
@@ -632,6 +699,25 @@
                 <button type="button" class="btn btn-secondary btn-sm" id="btnOpenQrFromAccount">
                   <i data-lucide="qr-code"></i> Ver QR Code
                 </button>
+              </div>
+            </div>
+
+            <!-- HISTÓRICO DE VISITANTES LOGADOS -->
+            <div id="recentVisitorsBox" class="connected-accounts-card" style="display: none;">
+              <div class="visitors-header-row">
+                <div class="section-title-wrap">
+                  <div class="badge-icon"><i data-lucide="users"></i></div>
+                  <div>
+                    <h4>Visitantes Recentes <span id="visitorsCountBadge" class="visitors-count-pill">0</span></h4>
+                    <p class="tab-desc">Usuários com conta que visitaram o seu perfil recentemente.</p>
+                  </div>
+                </div>
+                <button type="button" id="btnClearVisitors" class="btn btn-secondary btn-sm" title="Limpar histórico" style="display: none;">
+                  <i data-lucide="trash-2"></i>
+                </button>
+              </div>
+              <div id="recentVisitorsList" class="visitors-list">
+                <!-- Preenchido via JS -->
               </div>
             </div>
 
@@ -716,39 +802,65 @@
 
       <form id="linkForm" class="modal-body form-grid">
         <input type="hidden" id="editLinkId">
+        <input type="hidden" id="linkInputType" value="url">
 
-        <!-- Seletor Rápido de Plataformas (com SVGs) -->
+        <!-- Tipo do Card: Link Externo vs Copiar ao Clicar -->
         <div class="form-group full-width">
-          <label>1. Escolha a Plataforma (Opcional)</label>
-          <div class="platform-svg-picker" id="platformSvgPicker">
-            <!-- Gerado dinamicamente a partir de PLATFORM_ICONS -->
+          <label>Tipo de Ação ao Clicar</label>
+          <div class="link-type-switcher" role="tablist">
+            <button type="button" class="link-type-btn active" data-link-type="url">
+              <i data-lucide="external-link"></i> Abrir Link
+            </button>
+            <button type="button" class="link-type-btn" data-link-type="copy">
+              <i data-lucide="copy"></i> Copiar ao Clicar
+            </button>
           </div>
         </div>
 
-        <!-- Campo URL com Suporte a @ ou / e Autodetecção Inteligente -->
-        <div class="form-group full-width">
-          <label for="linkInputUrl">2. Endereço ou @Usuário *</label>
-          <div class="smart-url-container">
-            <span class="url-prefix-tag" id="urlPrefixTag">https://</span>
-            <input type="text" id="linkInputUrl" class="input-field smart-url-input" required placeholder="@seucanal, /canal ou link completo">
+        <!-- Seção: Link Externo -->
+        <div id="linkUrlSection" class="full-width link-type-section">
+          <!-- Seletor Rápido de Plataformas (com SVGs) -->
+          <div class="form-group full-width">
+            <label>1. Escolha a Plataforma (Opcional)</label>
+            <div class="platform-svg-picker" id="platformSvgPicker">
+              <!-- Gerado dinamicamente a partir de PLATFORM_ICONS -->
+            </div>
           </div>
-          <p class="helper-text smart-url-hint">
-            💡 <strong>Dica rápida:</strong> você pode digitar apenas <code>@usuario</code> ou <code>/canal</code> (ex: YouTube, Twitch, X).
-          </p>
-          
-          <!-- Badge de detecção automática e preview do link final -->
-          <div id="platformDetectBadge" class="platform-detect-badge" style="display: none;">
-            <span class="badge-icon" id="detectBadgeIcon"></span>
-            <span id="detectBadgeText">Plataforma detectada!</span>
+
+          <!-- Campo URL com Suporte a @ ou / e Autodetecção Inteligente -->
+          <div class="form-group full-width">
+            <label for="linkInputUrl">2. Endereço ou @Usuário *</label>
+            <div class="smart-url-container">
+              <span class="url-prefix-tag" id="urlPrefixTag">https://</span>
+              <input type="text" id="linkInputUrl" class="input-field smart-url-input" required placeholder="@seucanal, /canal ou link completo">
+            </div>
+            <p class="helper-text smart-url-hint">
+              💡 <strong>Dica rápida:</strong> você pode digitar apenas <code>@usuario</code> ou <code>/canal</code> (ex: YouTube, Twitch, X).
+            </p>
+            
+            <!-- Badge de detecção automática e preview do link final -->
+            <div id="platformDetectBadge" class="platform-detect-badge" style="display: none;">
+              <span class="badge-icon" id="detectBadgeIcon"></span>
+              <span id="detectBadgeText">Plataforma detectada!</span>
+            </div>
+            <div id="linkResolvedPreview" class="link-resolved-preview" style="display: none;">
+              <span>Link final:</span> <strong id="linkResolvedUrl"></strong>
+            </div>
           </div>
-          <div id="linkResolvedPreview" class="link-resolved-preview" style="display: none;">
-            <span>Link final:</span> <strong id="linkResolvedUrl"></strong>
+        </div>
+
+        <!-- Seção: Copiar ao Clicar (UID de jogos, Pix, Discord tag, e-mail...) -->
+        <div id="linkCopySection" class="full-width link-type-section" style="display: none;">
+          <div class="form-group full-width">
+            <label for="linkInputCopyValue">Texto para Copiar ao Clicar *</label>
+            <input type="text" id="linkInputCopyValue" class="input-field" maxlength="300" placeholder="Ex.: UID 701234567, justyato_, contato@email.com ou chave Pix">
+            <p class="helper-text">📋 Quando o visitante clicar neste card, o texto acima será copiado na hora para a área de transferência.</p>
           </div>
         </div>
 
         <div class="form-group full-width">
-          <label for="linkInputTitle">3. Título do Link *</label>
-          <input type="text" id="linkInputTitle" class="input-field" required placeholder="Ex.: Meu Canal no YouTube">
+          <label for="linkInputTitle">Título do Card *</label>
+          <input type="text" id="linkInputTitle" class="input-field" required placeholder="Ex.: Meu Canal no YouTube ou UID Wuthering Waves">
         </div>
 
         <div class="form-group full-width">
@@ -789,6 +901,18 @@
             <div id="aemeathStickerPicker" class="aemeath-sticker-picker">
               <!-- Preenchido dinamicamente a partir de AEMEATH_STICKERS -->
             </div>
+          </div>
+        </div>
+
+        <!-- Agendamento de Expiração (Opcional) -->
+        <div class="form-group full-width">
+          <label for="linkInputExpiresAt" class="label-stacked">
+            <span><i data-lucide="calendar-clock"></i> Visível até (Opcional)</span>
+            <span class="label-hint">(Ideal para sorteios ou eventos — oculta automaticamente após esta data)</span>
+          </label>
+          <div class="expires-input-row">
+            <input type="datetime-local" id="linkInputExpiresAt" class="input-field">
+            <button type="button" id="btnClearExpiresAt" class="btn btn-secondary btn-sm" title="Remover agendamento">Limpar</button>
           </div>
         </div>
 
@@ -989,9 +1113,9 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Scripts: Ícones, Configuração Supabase, Auth/DB e Aplicação Principal -->
-  <script src="/js/platform-icons.js?v=21"></script>
-  <script src="/js/supabase-config.js?v=21"></script>
-  <script src="/js/auth-db.js?v=21"></script>
-  <script src="/js/app.js?v=21"></script>
+  <script src="/js/platform-icons.js?v=22"></script>
+  <script src="/js/supabase-config.js?v=22"></script>
+  <script src="/js/auth-db.js?v=22"></script>
+  <script src="/js/app.js?v=22"></script>
 </body>
 </html>

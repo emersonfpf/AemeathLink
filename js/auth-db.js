@@ -71,7 +71,11 @@ const AuthDB = (() => {
         buttonShape: dbProfile.button_shape || 'rounded-pill',
         wallpaper: dbProfile.wallpaper_url || 'none',
         wallpaperBlur: Number(dbProfile.wallpaper_blur ?? 0),
-        wallpaperOverlay: Number(dbProfile.wallpaper_overlay ?? 40)
+        wallpaperOverlay: Number(dbProfile.wallpaper_overlay ?? 40),
+        bgEffect: dbProfile.bg_effect || 'none',
+        cardOpacity: Number(dbProfile.card_opacity ?? 85),
+        fontStyle: dbProfile.font_style || 'modern',
+        featuredMediaUrl: dbProfile.featured_media_url || ''
       },
       links: (dbLinks || []).map((l, idx) => ({
         id: l.id,
@@ -80,6 +84,9 @@ const AuthDB = (() => {
         subtitle: l.subtitle || '',
         icon: l.icon || '',
         category: l.category || '',
+        linkType: l.link_type === 'copy' ? 'copy' : 'url',
+        copyValue: l.copy_value || '',
+        expiresAt: l.expires_at || null,
         highlight: Boolean(l.highlight),
         active: l.active !== false,
         position: typeof l.position === 'number' ? l.position : idx,
@@ -361,7 +368,11 @@ const AuthDB = (() => {
       button_shape: state.settings.buttonShape || 'rounded-pill',
       wallpaper_url: state.settings.wallpaper || 'none',
       wallpaper_blur: Number(state.settings.wallpaperBlur || 0),
-      wallpaper_overlay: Number(state.settings.wallpaperOverlay || 40)
+      wallpaper_overlay: Number(state.settings.wallpaperOverlay || 40),
+      bg_effect: state.settings.bgEffect || 'none',
+      card_opacity: Math.max(25, Math.min(100, Number(state.settings.cardOpacity ?? 85))),
+      font_style: state.settings.fontStyle || 'modern',
+      featured_media_url: state.settings.featuredMediaUrl || ''
     };
 
     if (cleanHandle && USERNAME_REGEX.test(cleanHandle)) {
@@ -391,10 +402,13 @@ const AuthDB = (() => {
       .insert({
         profile_id: userId,
         title: linkObj.title,
-        url: linkObj.url,
+        url: linkObj.linkType === 'copy' ? '' : (linkObj.url || ''),
         subtitle: linkObj.subtitle || '',
         icon: linkObj.icon || '',
         category: linkObj.category || '',
+        link_type: linkObj.linkType === 'copy' ? 'copy' : 'url',
+        copy_value: linkObj.linkType === 'copy' ? (linkObj.copyValue || '') : '',
+        expires_at: linkObj.expiresAt || null,
         highlight: Boolean(linkObj.highlight),
         active: linkObj.active !== false,
         position
@@ -414,10 +428,13 @@ const AuthDB = (() => {
       .from('links')
       .update({
         title: linkObj.title,
-        url: linkObj.url,
+        url: linkObj.linkType === 'copy' ? '' : (linkObj.url || ''),
         subtitle: linkObj.subtitle || '',
         icon: linkObj.icon || '',
         category: linkObj.category || '',
+        link_type: linkObj.linkType === 'copy' ? 'copy' : 'url',
+        copy_value: linkObj.linkType === 'copy' ? (linkObj.copyValue || '') : '',
+        expires_at: linkObj.expiresAt || null,
         highlight: Boolean(linkObj.highlight),
         active: linkObj.active !== false
       })
@@ -447,30 +464,6 @@ const AuthDB = (() => {
     );
   }
 
-  async function replaceAllLinks(userId, links) {
-    const client = getSupabaseClient();
-    if (!client || !userId) return [];
-
-    await client.from('links').delete().eq('profile_id', userId);
-    if (!links || links.length === 0) return [];
-
-    const rows = links.map((l, idx) => ({
-      profile_id: userId,
-      title: l.title || 'Link',
-      url: l.url || 'https://aemeath.link',
-      subtitle: l.subtitle || '',
-      icon: l.icon || '',
-      category: l.category || '',
-      highlight: Boolean(l.highlight),
-      active: l.active !== false,
-      position: idx
-    }));
-
-    const { data, error } = await client.from('links').insert(rows).select();
-    if (error) throw error;
-    return data || [];
-  }
-
   async function incrementLinkClick(linkId) {
     const client = getSupabaseClient();
     if (!client || !linkId) return;
@@ -479,6 +472,52 @@ const AuthDB = (() => {
     } catch (err) {
       console.warn('Falha silenciosa ao registrar clique:', err);
     }
+  }
+
+  /* ======================== HISTÓRICO DE VISITANTES LOGADOS ======================== */
+
+  async function recordProfileVisit(targetProfileId) {
+    const client = getSupabaseClient();
+    if (!client || !targetProfileId) return;
+    try {
+      await client.rpc('record_profile_visit', { target_profile_id: targetProfileId });
+    } catch (err) {
+      console.warn('Falha silenciosa ao registrar visita:', err);
+    }
+  }
+
+  async function fetchRecentVisitors(profileId, limit = 25) {
+    const client = getSupabaseClient();
+    if (!client || !profileId) return { items: [], missingTable: false };
+    try {
+      const { data, error } = await client
+        .from('profile_visits')
+        .select('id, visited_at, visitor_id, visitor:profiles!profile_visits_visitor_id_fkey(username, name, avatar_url)')
+        .eq('profile_id', profileId)
+        .order('visited_at', { ascending: false })
+        .limit(limit);
+
+      if (error) {
+        if (error.code === '42P01' || (error.message && error.message.includes('profile_visits'))) {
+          return { items: [], missingTable: true };
+        }
+        throw error;
+      }
+      return { items: data || [], missingTable: false };
+    } catch (err) {
+      console.warn('Erro ao buscar visitantes recentes:', err);
+      return { items: [], missingTable: false };
+    }
+  }
+
+  async function clearProfileVisits(profileId) {
+    const client = getSupabaseClient();
+    if (!client || !profileId) return;
+    const { error } = await client
+      .from('profile_visits')
+      .delete()
+      .eq('profile_id', profileId);
+    if (error) throw error;
   }
 
   /* ======================== STORAGE (AVATAR, WALLPAPER E GIFS) ======================== */
@@ -598,8 +637,10 @@ const AuthDB = (() => {
     updateLink,
     deleteLink,
     updateLinksOrder,
-    replaceAllLinks,
     incrementLinkClick,
+    recordProfileVisit,
+    fetchRecentVisitors,
+    clearProfileVisits,
     uploadMedia,
     cleanupUnusedMedia
   };

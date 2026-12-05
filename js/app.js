@@ -24,7 +24,11 @@ const CLEAN_INITIAL_DATA = {
     buttonShape: 'rounded-pill',
     wallpaper: 'none',
     wallpaperBlur: 0,
-    wallpaperOverlay: 40
+    wallpaperOverlay: 40,
+    bgEffect: 'none',
+    cardOpacity: 85,
+    fontStyle: 'modern',
+    featuredMediaUrl: ''
   },
   links: []
 };
@@ -107,6 +111,9 @@ function setActiveView(viewName) {
 
   if (viewName !== 'profile') {
     closeAdminModal(false);
+    document.body.classList.remove('preview-mobile-frame', 'font-style-modern', 'font-style-cyber', 'font-style-elegant');
+    document.documentElement.style.removeProperty('--card-alpha');
+    stopBgEffectAnimation();
     document.documentElement.setAttribute('data-theme', 'cyber-neon');
     if (viewName === 'auth') {
       applyAuthScreenWallpaper();
@@ -324,6 +331,11 @@ async function bootstrapApp() {
         (!cloudReady && isLocalFallbackMode)
       );
 
+      // Registra visita no histórico do dono caso o visitante esteja logado em outra conta
+      if (cloudReady && currentSession && !isOwnerViewing && loadedProfile.profile.id) {
+        AuthDB.recordProfileVisit(loadedProfile.profile.id);
+      }
+
       applyVisualSettingsOnly();
       renderPublicView();
       setActiveView('profile');
@@ -413,6 +425,9 @@ async function openOwnerDashboard() {
 function applyVisualSettingsOnly() {
   applyTheme(appState.settings.theme, false);
   applyButtonShape(appState.settings.buttonShape, false);
+  applyCardOpacity(appState.settings.cardOpacity ?? 85, false);
+  applyFontStyle(appState.settings.fontStyle || 'modern', false);
+  applyBgEffect(appState.settings.bgEffect || 'none', false);
   applyWallpaper(
     appState.settings.wallpaper,
     appState.settings.wallpaperBlur,
@@ -856,7 +871,118 @@ function renderPublicView() {
     avatarFallbackEl.style.display = 'flex';
   }
 
+  renderFeaturedMedia(appState.settings.featuredMediaUrl);
   renderLinksList(links);
+}
+
+function isLinkExpired(link) {
+  if (!link || !link.expiresAt) return false;
+  const ts = Date.parse(link.expiresAt);
+  return !Number.isNaN(ts) && ts <= Date.now();
+}
+
+function toLocalDatetimeInputValue(isoStr) {
+  if (!isoStr) return '';
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatShortDateTime(isoStr) {
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatRelativeTime(isoStr) {
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+  if (diffSec < 60) return 'agora';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `há ${diffMin} min`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `há ${diffHour} h`;
+  const diffDay = Math.floor(diffHour / 24);
+  if (diffDay < 7) return `há ${diffDay} d`;
+  return formatShortDateTime(isoStr);
+}
+
+/**
+ * Valida e converte URL do Spotify ou YouTube em embed seguro (bloqueia qualquer outro domínio)
+ */
+function parseFeaturedMediaEmbed(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+
+    // Spotify: open.spotify.com/(track|album|playlist|episode|show)/ID
+    if (host === 'open.spotify.com') {
+      const match = parsed.pathname.match(/^\/(?:intl-[a-z-]+\/)?(?:embed\/)?(track|album|playlist|episode|show)\/([a-zA-Z0-9]{10,40})/);
+      if (match) {
+        return {
+          provider: 'spotify',
+          embedUrl: `https://open.spotify.com/embed/${match[1]}/${match[2]}?utm_source=generator&theme=0`
+        };
+      }
+    }
+
+    // YouTube: youtube.com/watch?v=ID, youtu.be/ID, youtube.com/live/ID, shorts/ID, embed/ID
+    if (host === 'youtu.be' || host === 'youtube.com' || host === 'm.youtube.com') {
+      let videoId = '';
+      if (host === 'youtu.be') {
+        videoId = parsed.pathname.replace(/^\/+/, '').split('/')[0];
+      } else if (parsed.pathname === '/watch') {
+        videoId = parsed.searchParams.get('v') || '';
+      } else {
+        const m = parsed.pathname.match(/^\/(embed|live|shorts)\/([a-zA-Z0-9_-]{11})/);
+        if (m) videoId = m[2];
+      }
+      if (/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+        return {
+          provider: 'youtube',
+          embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}`
+        };
+      }
+    }
+  } catch (_) {
+    return null;
+  }
+  return null;
+}
+
+function renderFeaturedMedia(rawUrl) {
+  const container = document.getElementById('featuredMediaContainer');
+  if (!container) return;
+
+  const media = parseFeaturedMediaEmbed(rawUrl);
+  if (!media) {
+    container.style.display = 'none';
+    container.innerHTML = '';
+    return;
+  }
+
+  container.style.display = 'block';
+  const safeSrc = escapeHtml(media.embedUrl);
+  if (media.provider === 'spotify') {
+    container.innerHTML = `
+      <div class="featured-media-embed spotify">
+        <iframe src="${safeSrc}" title="Player Spotify" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>
+      </div>
+    `;
+  } else {
+    container.innerHTML = `
+      <div class="featured-media-embed youtube">
+        <iframe src="${safeSrc}" title="Player YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+      </div>
+    `;
+  }
 }
 
 function getInitials(name) {
@@ -872,7 +998,7 @@ function renderLinksList(links) {
   if (!container) return;
   container.innerHTML = '';
 
-  const activeLinks = (links || []).filter(l => l.active !== false);
+  const activeLinks = (links || []).filter(l => l.active !== false && !isLinkExpired(l));
 
   if (activeLinks.length === 0) {
     if (emptyState) {
@@ -905,18 +1031,28 @@ function renderLinksList(links) {
       container.appendChild(catHeader);
     }
 
-    const card = document.createElement('a');
-    card.className = `link-card ${link.highlight ? 'highlighted' : ''}`;
-    card.href = formatUrl(link.url);
-    card.target = '_blank';
-    card.rel = 'noopener noreferrer';
+    const isCopyCard = link.linkType === 'copy';
+    const card = document.createElement(isCopyCard ? 'button' : 'a');
+    card.className = `link-card ${isCopyCard ? 'link-card-copy' : ''} ${link.highlight ? 'highlighted' : ''}`;
     card.dataset.id = link.id;
 
-    card.addEventListener('click', () => {
-      registerLinkClick(link.id);
-    });
+    if (isCopyCard) {
+      card.type = 'button';
+      card.addEventListener('click', () => {
+        registerLinkClick(link.id);
+        copyToClipboard(link.copyValue || '', `"${link.title}" copiado!`);
+      });
+    } else {
+      card.href = formatUrl(link.url);
+      card.target = '_blank';
+      card.rel = 'noopener noreferrer';
+      card.addEventListener('click', () => {
+        registerLinkClick(link.id);
+      });
+    }
 
     const iconHtml = formatIconHtml(link.icon);
+    const displaySub = link.subtitle || (isCopyCard && link.copyValue ? link.copyValue : '');
 
     card.innerHTML = `
       ${link.highlight ? '<span class="highlight-badge">✦ CARD RARO</span>' : ''}
@@ -926,11 +1062,11 @@ function renderLinksList(links) {
         </div>
         <div class="link-text-content">
           <span class="link-title">${escapeHtml(link.title)}</span>
-          ${link.subtitle ? `<span class="link-subtitle">${escapeHtml(link.subtitle)}</span>` : ''}
+          ${displaySub ? `<span class="link-subtitle">${escapeHtml(displaySub)}</span>` : ''}
         </div>
       </div>
       <div class="link-action-indicator">
-        <i data-lucide="arrow-up-right"></i>
+        <i data-lucide="${isCopyCard ? 'copy' : 'arrow-up-right'}"></i>
       </div>
     `;
 
@@ -1099,7 +1235,7 @@ function applyButtonShape(shape, shouldSync = true) {
   document.body.classList.add(`btn-shape-${shape}`);
   appState.settings.buttonShape = shape;
 
-  document.querySelectorAll('.shape-btn').forEach(btn => {
+  document.querySelectorAll('.shape-btn[data-shape]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.shape === shape);
   });
 
@@ -1165,6 +1301,217 @@ function applyWallpaper(wallpaperUrl, blur = 0, overlay = 40, shouldSync = true,
   }
 
   if (shouldSync) syncProfileSettings(debouncedSync);
+}
+
+/* ========================================================
+   OPACIDADE DO CARTÃO (GLASSMORPHISM), FONTES & EFEITOS DE FUNDO
+   ======================================================== */
+function applyCardOpacity(opacity = 85, shouldSync = true, debouncedSync = false) {
+  const val = Math.max(25, Math.min(100, parseInt(opacity, 10) || 85));
+  appState.settings.cardOpacity = val;
+  document.documentElement.style.setProperty('--card-alpha', (val / 100).toFixed(2));
+
+  const slider = document.getElementById('cardOpacitySlider');
+  const label = document.getElementById('cardOpacityValueLabel');
+  if (slider) slider.value = val;
+  if (label) label.textContent = `${val}%`;
+
+  if (shouldSync) syncProfileSettings(debouncedSync);
+}
+
+function applyFontStyle(fontStyle = 'modern', shouldSync = true) {
+  const valid = ['modern', 'cyber', 'elegant'];
+  if (!valid.includes(fontStyle)) fontStyle = 'modern';
+
+  document.body.classList.remove('font-style-modern', 'font-style-cyber', 'font-style-elegant');
+  document.body.classList.add(`font-style-${fontStyle}`);
+  appState.settings.fontStyle = fontStyle;
+
+  document.querySelectorAll('.font-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.font === fontStyle);
+  });
+
+  if (shouldSync) syncProfileSettings(false);
+}
+
+let bgEffectRafId = null;
+let bgEffectCurrentType = 'none';
+let bgEffectParticles = [];
+let bgEffectResizeBound = false;
+
+function stopBgEffectAnimation() {
+  if (bgEffectRafId) {
+    cancelAnimationFrame(bgEffectRafId);
+    bgEffectRafId = null;
+  }
+  bgEffectCurrentType = 'none';
+  bgEffectParticles = [];
+  const canvas = document.getElementById('bgEffectCanvas');
+  if (canvas) {
+    canvas.classList.remove('active');
+    const ctx = canvas.getContext('2d');
+    if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+}
+
+function createBgParticles(type, w, h) {
+  const count = type === 'cyber' ? 42 : type === 'starlight' ? 50 : 34;
+  const list = [];
+  for (let i = 0; i < count; i++) {
+    if (type === 'sakura') {
+      list.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        size: 5 + Math.random() * 6,
+        vx: -0.4 - Math.random() * 0.7,
+        vy: 0.7 + Math.random() * 1.1,
+        angle: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 0.035,
+        sway: Math.random() * Math.PI * 2,
+        alpha: 0.45 + Math.random() * 0.45
+      });
+    } else if (type === 'starlight') {
+      const colors = ['#67e8f9', '#f9a8d4', '#fde68a', '#ffffff'];
+      list.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: 1 + Math.random() * 2.2,
+        vy: -0.15 - Math.random() * 0.35,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.02 + Math.random() * 0.03,
+        color: colors[i % colors.length]
+      });
+    } else if (type === 'snow') {
+      list.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: 1.5 + Math.random() * 3.2,
+        vy: 0.6 + Math.random() * 1.1,
+        sway: Math.random() * Math.PI * 2,
+        alpha: 0.35 + Math.random() * 0.5
+      });
+    } else if (type === 'cyber') {
+      list.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        len: 14 + Math.random() * 26,
+        vy: 2.2 + Math.random() * 3.6,
+        color: i % 3 === 0 ? '#ec4899' : '#06b6d4',
+        alpha: 0.25 + Math.random() * 0.45
+      });
+    }
+  }
+  return list;
+}
+
+function startBgEffectAnimation(type) {
+  stopBgEffectAnimation();
+  if (!type || type === 'none') return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const canvas = document.getElementById('bgEffectCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const resize = () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  };
+  resize();
+  if (!bgEffectResizeBound) {
+    bgEffectResizeBound = true;
+    window.addEventListener('resize', () => {
+      if (bgEffectCurrentType !== 'none') {
+        const c = document.getElementById('bgEffectCanvas');
+        if (c) {
+          c.width = window.innerWidth;
+          c.height = window.innerHeight;
+        }
+      }
+    });
+  }
+
+  bgEffectCurrentType = type;
+  bgEffectParticles = createBgParticles(type, canvas.width, canvas.height);
+  canvas.classList.add('active');
+
+  const tick = () => {
+    if (bgEffectCurrentType !== type) return;
+    if (!document.hidden) {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      for (const p of bgEffectParticles) {
+        if (type === 'sakura') {
+          p.sway += 0.02;
+          p.x += p.vx + Math.sin(p.sway) * 0.5;
+          p.y += p.vy;
+          p.angle += p.spin;
+          if (p.y > h + 20) { p.y = -15; p.x = Math.random() * w; }
+          if (p.x < -20) p.x = w + 15;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          ctx.fillStyle = `rgba(251, 182, 206, ${p.alpha})`;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.size, p.size * 0.52, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (type === 'starlight') {
+          p.y += p.vy;
+          p.phase += p.speed;
+          if (p.y < -10) { p.y = h + 10; p.x = Math.random() * w; }
+          const a = 0.25 + ((Math.sin(p.phase) + 1) / 2) * 0.75;
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (type === 'snow') {
+          p.sway += 0.015;
+          p.x += Math.sin(p.sway) * 0.45;
+          p.y += p.vy;
+          if (p.y > h + 10) { p.y = -10; p.x = Math.random() * w; }
+          ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (type === 'cyber') {
+          p.y += p.vy;
+          if (p.y > h + p.len) { p.y = -p.len; p.x = Math.random() * w; }
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x, p.y + p.len);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+    bgEffectRafId = requestAnimationFrame(tick);
+  };
+
+  bgEffectRafId = requestAnimationFrame(tick);
+}
+
+function applyBgEffect(effect = 'none', shouldSync = true) {
+  const valid = ['none', 'sakura', 'starlight', 'snow', 'cyber'];
+  if (!valid.includes(effect)) effect = 'none';
+
+  appState.settings.bgEffect = effect;
+  document.querySelectorAll('.effect-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.effect === effect);
+  });
+
+  startBgEffectAnimation(effect);
+  if (shouldSync) syncProfileSettings(false);
 }
 
 /* ========================================================
@@ -1664,14 +2011,93 @@ function populateAdminFields() {
   if (selectAvatarFrame) selectAvatarFrame.value = profile.avatarFrame || 'frame-hologram';
   if (selectMascotStatus) selectMascotStatus.value = profile.mascotStatus || 'gif:happy Online';
 
+  const inputFeaturedMediaUrl = document.getElementById('inputFeaturedMediaUrl');
+  if (inputFeaturedMediaUrl) inputFeaturedMediaUrl.value = settings.featuredMediaUrl || '';
+
   updateAvatarPreview(profile.avatarUrl, profile.name || profile.handle);
 
   applyTheme(settings.theme, false);
   applyButtonShape(settings.buttonShape, false);
+  applyCardOpacity(settings.cardOpacity ?? 85, false);
+  applyFontStyle(settings.fontStyle || 'modern', false);
+  applyBgEffect(settings.bgEffect || 'none', false);
   applyWallpaper(settings.wallpaper, settings.wallpaperBlur, settings.wallpaperOverlay, false);
 
   updateAccountUrlDisplay();
   renderConnectedAccounts();
+  renderRecentVisitors();
+}
+
+/**
+ * Renderiza o histórico de usuários com conta que visitaram o seu perfil recentemente
+ */
+async function renderRecentVisitors() {
+  const box = document.getElementById('recentVisitorsBox');
+  const listEl = document.getElementById('recentVisitorsList');
+  const countBadge = document.getElementById('visitorsCountBadge');
+  const clearBtn = document.getElementById('btnClearVisitors');
+  if (!box || !listEl) return;
+
+  if (!currentSession || !isSupabaseConfigured()) {
+    box.style.display = 'none';
+    return;
+  }
+
+  box.style.display = 'flex';
+  listEl.innerHTML = '<p class="helper-text">Carregando visitantes...</p>';
+
+  const { items, missingTable } = await AuthDB.fetchRecentVisitors(currentSession.user.id, 25);
+
+  if (missingTable) {
+    if (countBadge) countBadge.textContent = '0';
+    if (clearBtn) clearBtn.style.display = 'none';
+    listEl.innerHTML = '<p class="helper-text">Execute o script <code>supabase/v2-features-upgrade.sql</code> no Supabase para ativar o histórico de visitantes.</p>';
+    return;
+  }
+
+  if (countBadge) countBadge.textContent = String(items.length);
+  if (clearBtn) clearBtn.style.display = items.length > 0 ? 'inline-flex' : 'none';
+
+  if (items.length === 0) {
+    listEl.innerHTML = '<p class="helper-text">Nenhum usuário com conta visitou seu perfil ainda.</p>';
+    return;
+  }
+
+  listEl.innerHTML = '';
+  items.forEach(entry => {
+    const visitor = entry.visitor || {};
+    const handle = visitor.username ? AuthDB.sanitizeUsername(visitor.username) : '';
+    if (!handle) return;
+
+    const displayName = visitor.name && visitor.name.trim() ? visitor.name.trim() : `@${handle}`;
+    const safeAvatar = sanitizeImageUrl(visitor.avatar_url);
+    const initials = getInitials(displayName);
+    const profileHref = isLocalhostEnv() ? `/?u=${encodeURIComponent(handle)}` : `/${encodeURIComponent(handle)}`;
+    const whenText = formatRelativeTime(entry.visited_at);
+
+    const row = document.createElement('a');
+    row.className = 'visitor-item';
+    row.href = profileHref;
+    row.target = '_blank';
+    row.rel = 'noopener noreferrer';
+    row.title = `Abrir perfil de @${handle}`;
+
+    const avatarHtml = safeAvatar
+      ? `<img src="${escapeHtml(safeAvatar)}" alt="@${escapeHtml(handle)}" class="visitor-avatar" loading="lazy">`
+      : `<div class="visitor-avatar">${escapeHtml(initials)}</div>`;
+
+    row.innerHTML = `
+      <div class="visitor-item-left">
+        ${avatarHtml}
+        <div class="visitor-meta">
+          <span class="visitor-handle">@${escapeHtml(handle)}</span>
+          <span class="visitor-name">${escapeHtml(displayName)}</span>
+        </div>
+      </div>
+      <span class="visitor-time">${escapeHtml(whenText)}</span>
+    `;
+    listEl.appendChild(row);
+  });
 }
 
 /**
@@ -1847,13 +2273,21 @@ function renderAdminLinksList() {
   }
 
   links.forEach((link, index) => {
+    const expired = isLinkExpired(link);
+    const isCopyCard = link.linkType === 'copy';
     const item = document.createElement('div');
-    item.className = `admin-link-item ${!link.active ? 'inactive' : ''}`;
+    item.className = `admin-link-item ${(!link.active || expired) ? 'inactive' : ''}`;
     item.draggable = true;
     item.dataset.id = link.id;
     item.dataset.index = index;
 
     const iconHtml = formatIconHtml(link.icon);
+    const scheduleBadge = link.expiresAt
+      ? (expired
+        ? '<span class="badge-expired-pill">⏰ Expirado</span>'
+        : `<span class="badge-schedule-pill">⏰ Até ${escapeHtml(formatShortDateTime(link.expiresAt))}</span>`)
+      : '';
+    const subDetail = isCopyCard ? `Copia: ${link.copyValue || ''}` : (link.url || '');
 
     item.innerHTML = `
       <div class="drag-handle" title="Arraste para reordenar">
@@ -1864,9 +2298,11 @@ function renderAdminLinksList() {
         <div class="admin-link-info">
           <div class="admin-link-title-row">
             <span class="admin-link-title">${escapeHtml(link.title)}</span>
+            ${isCopyCard ? '<span class="badge-copy-pill">COPIAR</span>' : ''}
             ${link.highlight ? '<span class="badge-featured">✦ RARO</span>' : ''}
+            ${scheduleBadge}
           </div>
-          <span class="admin-link-url">${escapeHtml(link.url)} • ${link.clicks || 0} cliques</span>
+          <span class="admin-link-url">${escapeHtml(subDetail)} • ${link.clicks || 0} cliques</span>
         </div>
       </div>
       <div class="admin-link-actions">
@@ -2008,6 +2444,25 @@ async function deleteLink(linkId) {
 /* ========================================================
    MODAL DE ADICIONAR / EDITAR LINK
    ======================================================== */
+function setLinkModalType(type = 'url') {
+  const mode = type === 'copy' ? 'copy' : 'url';
+  const typeInput = document.getElementById('linkInputType');
+  const urlSection = document.getElementById('linkUrlSection');
+  const copySection = document.getElementById('linkCopySection');
+  const urlInput = document.getElementById('linkInputUrl');
+  const copyInput = document.getElementById('linkInputCopyValue');
+
+  if (typeInput) typeInput.value = mode;
+  if (urlSection) urlSection.style.display = mode === 'url' ? 'flex' : 'none';
+  if (copySection) copySection.style.display = mode === 'copy' ? 'flex' : 'none';
+  if (urlInput) urlInput.required = mode === 'url';
+  if (copyInput) copyInput.required = mode === 'copy';
+
+  document.querySelectorAll('.link-type-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.linkType === mode);
+  });
+}
+
 function openLinkEditModal(linkId = null) {
   const modal = document.getElementById('linkEditModal');
   const form = document.getElementById('linkForm');
@@ -2020,6 +2475,7 @@ function openLinkEditModal(linkId = null) {
   form.reset();
   currentSelectedPlatformKey = null;
   hasPendingLinkIconUpload = false;
+  setLinkModalType('url');
   if (detectBadge) detectBadge.style.display = 'none';
   if (previewBox) previewBox.style.display = 'none';
   if (prefixTag) prefixTag.textContent = 'https://';
@@ -2031,17 +2487,23 @@ function openLinkEditModal(linkId = null) {
   if (linkId) {
     const link = appState.links.find(l => l.id === linkId);
     if (!link) return;
-    titleEl.textContent = 'Editar Link';
+    const isCopy = link.linkType === 'copy';
+    setLinkModalType(isCopy ? 'copy' : 'url');
+    titleEl.textContent = 'Editar Card';
     document.getElementById('editLinkId').value = link.id;
     document.getElementById('linkInputTitle').value = link.title || '';
     document.getElementById('linkInputUrl').value = link.url || '';
+    const copyValEl = document.getElementById('linkInputCopyValue');
+    if (copyValEl) copyValEl.value = link.copyValue || '';
+    const expiresEl = document.getElementById('linkInputExpiresAt');
+    if (expiresEl) expiresEl.value = toLocalDatetimeInputValue(link.expiresAt);
     document.getElementById('linkInputSubtitle').value = link.subtitle || '';
     document.getElementById('linkInputIcon').value = link.icon || '';
     document.getElementById('linkInputCategory').value = link.category || '';
     document.getElementById('linkInputHighlight').checked = !!link.highlight;
     document.getElementById('linkInputActive').checked = link.active !== false;
 
-    if (link.icon && typeof PLATFORM_ICONS !== 'undefined' && PLATFORM_ICONS[link.icon.toLowerCase()]) {
+    if (!isCopy && link.icon && typeof PLATFORM_ICONS !== 'undefined' && PLATFORM_ICONS[link.icon.toLowerCase()]) {
       selectPlatform(link.icon.toLowerCase());
     } else {
       updateLinkIconMiniPreview(link.icon || '');
@@ -2049,17 +2511,20 @@ function openLinkEditModal(linkId = null) {
         s.classList.toggle('active', s.dataset.stickerPath === link.icon);
       });
     }
-    updateResolvedPreview();
+    if (!isCopy) updateResolvedPreview();
   } else {
     titleEl.textContent = 'Adicionar Novo Link';
     document.getElementById('editLinkId').value = '';
+    const expiresEl = document.getElementById('linkInputExpiresAt');
+    if (expiresEl) expiresEl.value = '';
     document.getElementById('linkInputActive').checked = true;
     document.getElementById('linkInputHighlight').checked = false;
   }
 
   modal.classList.add('open');
   modal.setAttribute('aria-hidden', 'false');
-  document.getElementById('linkInputUrl').focus();
+  const firstFocus = document.getElementById(document.getElementById('linkInputType').value === 'copy' ? 'linkInputCopyValue' : 'linkInputUrl');
+  if (firstFocus) firstFocus.focus();
   refreshLucideIcons();
 }
 
@@ -2184,6 +2649,70 @@ function initEventHandlers() {
   const btnPreviewPublic = document.getElementById('btnPreviewPublic');
   if (btnPreviewPublic) btnPreviewPublic.addEventListener('click', () => closeAdminModal());
 
+  const btnTogglePreviewDevice = document.getElementById('btnTogglePreviewDevice');
+  if (btnTogglePreviewDevice) {
+    btnTogglePreviewDevice.addEventListener('click', () => {
+      const isMobile = document.body.classList.toggle('preview-mobile-frame');
+      btnTogglePreviewDevice.classList.toggle('active', isMobile);
+      btnTogglePreviewDevice.innerHTML = isMobile
+        ? '<i data-lucide="monitor"></i> <span>Desktop</span>'
+        : '<i data-lucide="smartphone"></i> <span>Mobile</span>';
+      refreshLucideIcons();
+    });
+  }
+
+  // Mídia em Destaque (Spotify / YouTube)
+  const btnSaveFeaturedMedia = document.getElementById('btnSaveFeaturedMedia');
+  const btnClearFeaturedMedia = document.getElementById('btnClearFeaturedMedia');
+  const inputFeaturedMediaUrl = document.getElementById('inputFeaturedMediaUrl');
+
+  if (btnSaveFeaturedMedia && inputFeaturedMediaUrl) {
+    btnSaveFeaturedMedia.addEventListener('click', () => {
+      const raw = inputFeaturedMediaUrl.value.trim();
+      if (!raw) {
+        appState.settings.featuredMediaUrl = '';
+        renderFeaturedMedia('');
+        syncProfileSettings(false);
+        showToast('Mídia em destaque removida.');
+        return;
+      }
+      const parsed = parseFeaturedMediaEmbed(raw);
+      if (!parsed) {
+        showToast('Cole um link válido de música/playlist do Spotify ou vídeo do YouTube.', 'error');
+        return;
+      }
+      appState.settings.featuredMediaUrl = raw;
+      renderFeaturedMedia(raw);
+      syncProfileSettings(false);
+      showToast(`${parsed.provider === 'spotify' ? 'Player do Spotify' : 'Vídeo do YouTube'} fixado no perfil!`);
+    });
+  }
+
+  if (btnClearFeaturedMedia && inputFeaturedMediaUrl) {
+    btnClearFeaturedMedia.addEventListener('click', () => {
+      inputFeaturedMediaUrl.value = '';
+      appState.settings.featuredMediaUrl = '';
+      renderFeaturedMedia('');
+      syncProfileSettings(false);
+      showToast('Mídia em destaque removida.');
+    });
+  }
+
+  // Alternar tipo de card no modal (Abrir Link vs Copiar ao Clicar)
+  document.querySelectorAll('.link-type-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setLinkModalType(btn.dataset.linkType);
+    });
+  });
+
+  const btnClearExpiresAt = document.getElementById('btnClearExpiresAt');
+  if (btnClearExpiresAt) {
+    btnClearExpiresAt.addEventListener('click', () => {
+      const expiresEl = document.getElementById('linkInputExpiresAt');
+      if (expiresEl) expiresEl.value = '';
+    });
+  }
+
   const copyUrlFooterBtn = document.getElementById('copyUrlFooterBtn');
   if (copyUrlFooterBtn) {
     copyUrlFooterBtn.addEventListener('click', () => {
@@ -2274,31 +2803,65 @@ function initEventHandlers() {
     linkForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const id = document.getElementById('editLinkId').value;
+      const linkType = (document.getElementById('linkInputType')?.value === 'copy') ? 'copy' : 'url';
       const title = document.getElementById('linkInputTitle').value.trim();
       const rawUrl = document.getElementById('linkInputUrl').value.trim();
+      const copyValue = (document.getElementById('linkInputCopyValue')?.value || '').trim();
+      const rawExpires = (document.getElementById('linkInputExpiresAt')?.value || '').trim();
       const subtitle = document.getElementById('linkInputSubtitle').value.trim();
       const icon = document.getElementById('linkInputIcon').value.trim();
       const category = document.getElementById('linkInputCategory').value.trim();
       const highlight = document.getElementById('linkInputHighlight').checked;
       const active = document.getElementById('linkInputActive').checked;
 
-      if (!title || !rawUrl) {
-        showToast('Preencha os campos obrigatórios.', 'error');
+      if (!title) {
+        showToast('Preencha o título do card.', 'error');
         return;
       }
 
-      const platformForUrl = currentSelectedPlatformKey || (
-        typeof PLATFORM_ICONS !== 'undefined' && PLATFORM_ICONS[icon.toLowerCase()]
-          ? icon.toLowerCase()
-          : null
-      );
-      const finalUrl = typeof normalizePlatformInput === 'function'
-        ? normalizePlatformInput(platformForUrl, rawUrl)
-        : rawUrl;
+      let finalUrl = '';
+      if (linkType === 'copy') {
+        if (!copyValue) {
+          showToast('Informe o texto que será copiado ao clicar.', 'error');
+          return;
+        }
+      } else {
+        if (!rawUrl) {
+          showToast('Preencha o endereço ou @usuário do link.', 'error');
+          return;
+        }
+        const platformForUrl = currentSelectedPlatformKey || (
+          typeof PLATFORM_ICONS !== 'undefined' && PLATFORM_ICONS[icon.toLowerCase()]
+            ? icon.toLowerCase()
+            : null
+        );
+        finalUrl = typeof normalizePlatformInput === 'function'
+          ? normalizePlatformInput(platformForUrl, rawUrl)
+          : rawUrl;
+      }
+
+      let expiresAt = null;
+      if (rawExpires) {
+        const parsedDate = new Date(rawExpires);
+        if (!Number.isNaN(parsedDate.getTime())) {
+          expiresAt = parsedDate.toISOString();
+        }
+      }
 
       if (!appState.links) appState.links = [];
 
-      const linkPayload = { title, url: finalUrl, subtitle, icon, category, highlight, active };
+      const linkPayload = {
+        title,
+        url: finalUrl,
+        subtitle,
+        icon,
+        category,
+        linkType,
+        copyValue: linkType === 'copy' ? copyValue : '',
+        expiresAt,
+        highlight,
+        active
+      };
 
       try {
         if (id) {
@@ -2494,12 +3057,52 @@ function initEventHandlers() {
   });
 
   // Formato dos botões
-  document.querySelectorAll('.shape-btn').forEach(btn => {
+  document.querySelectorAll('.shape-btn[data-shape]').forEach(btn => {
     btn.addEventListener('click', () => {
       applyButtonShape(btn.dataset.shape, true);
       showToast('Estilo dos botões alterado!');
     });
   });
+
+  // Efeitos Animados no Fundo (Sakura, Starlight, Neve, Cyber)
+  document.querySelectorAll('.effect-btn[data-effect]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      applyBgEffect(btn.dataset.effect, true);
+      showToast('Efeito de fundo atualizado!');
+    });
+  });
+
+  // Transparência / Opacidade do Cartão (Glassmorphism)
+  const cardOpacitySlider = document.getElementById('cardOpacitySlider');
+  if (cardOpacitySlider) {
+    cardOpacitySlider.addEventListener('input', () => {
+      applyCardOpacity(cardOpacitySlider.value, true, true);
+    });
+  }
+
+  // Estilo de Fonte
+  document.querySelectorAll('.font-btn[data-font]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      applyFontStyle(btn.dataset.font, true);
+      showToast('Estilo da fonte atualizado!');
+    });
+  });
+
+  // Limpar Histórico de Visitantes
+  const btnClearVisitors = document.getElementById('btnClearVisitors');
+  if (btnClearVisitors) {
+    btnClearVisitors.addEventListener('click', async () => {
+      if (!currentSession || !isSupabaseConfigured()) return;
+      if (!confirm('Deseja limpar todo o histórico de visitantes recentes?')) return;
+      try {
+        await AuthDB.clearProfileVisits(currentSession.user.id);
+        renderRecentVisitors();
+        showToast('Histórico de visitantes limpo!');
+      } catch (err) {
+        showToast('Erro ao limpar histórico de visitantes.', 'error');
+      }
+    });
+  }
 
   // Wallpaper (Suporta Imagens e GIFs + Upload para Storage CDN)
   document.querySelectorAll('.wp-preset-card').forEach(card => {
