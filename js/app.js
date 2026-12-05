@@ -110,6 +110,10 @@ function setActiveView(viewName) {
     document.documentElement.setAttribute('data-theme', 'cyber-neon');
     if (viewName === 'auth') {
       applyAuthScreenWallpaper();
+      const livepixIframe = document.getElementById('livepixIframe');
+      if (livepixIframe && !livepixIframe.getAttribute('src') && livepixIframe.dataset.src) {
+        livepixIframe.setAttribute('src', livepixIframe.dataset.src);
+      }
     } else {
       clearWallpaperVisual();
     }
@@ -667,6 +671,21 @@ function initAuthHandlers() {
         showToast(translateAuthError(err), 'error');
         btnDeleteAccount.disabled = false;
       }
+    });
+  }
+
+  // Widget de doação LivePix (minimizar / expandir na tela inicial)
+  const btnToggleLivepix = document.getElementById('btnToggleLivepix');
+  const btnExpandLivepix = document.getElementById('btnExpandLivepix');
+  const livepixCard = document.getElementById('livepixSupportCard');
+  if (btnToggleLivepix && btnExpandLivepix && livepixCard) {
+    btnToggleLivepix.addEventListener('click', () => {
+      livepixCard.style.display = 'none';
+      btnExpandLivepix.style.display = 'inline-flex';
+    });
+    btnExpandLivepix.addEventListener('click', () => {
+      livepixCard.style.display = 'flex';
+      btnExpandLivepix.style.display = 'none';
     });
   }
 

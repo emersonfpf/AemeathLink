@@ -33,7 +33,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=18">
+  <link rel="stylesheet" href="/css/style.css?v=19">
 </head>
 <body>
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
@@ -178,6 +178,38 @@
         </button>
       </div>
     </section>
+
+    <!-- Widget de Apoio / Doação LivePix (somente tela inicial) -->
+    <aside id="livepixSupportWidget" class="livepix-support-widget" aria-label="Apoie o Aemeath Link via LivePix">
+      <div class="livepix-support-card" id="livepixSupportCard">
+        <div class="livepix-support-header">
+          <div class="livepix-support-title">
+            <img src="/Aemeath/money.gif" alt="Aemeath" class="livepix-mascot-icon">
+            <div>
+              <strong>Apoie o projeto</strong>
+              <span>Ajude via LivePix</span>
+            </div>
+          </div>
+          <button type="button" id="btnToggleLivepix" class="livepix-minimize-btn" title="Minimizar" aria-label="Minimizar widget de doação">
+            <i data-lucide="chevron-down"></i>
+          </button>
+        </div>
+        <div class="livepix-iframe-box">
+          <iframe
+            id="livepixIframe"
+            data-src="https://widget.livepix.gg/embed/65bcffe5-6c41-4031-befc-1118f3904142"
+            title="QR Code LivePix — Apoie o Aemeath Link"
+            loading="lazy"
+            allowtransparency="true"
+          ></iframe>
+        </div>
+      </div>
+
+      <button type="button" id="btnExpandLivepix" class="livepix-pill-trigger" style="display: none;">
+        <img src="/Aemeath/money.gif" alt="" class="livepix-mascot-icon">
+        <span>Apoiar via Pix</span>
+      </button>
+    </aside>
   </div>
 
   <!-- ============================================== -->
@@ -957,9 +989,9 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Scripts: Ícones, Configuração Supabase, Auth/DB e Aplicação Principal -->
-  <script src="/js/platform-icons.js?v=20"></script>
-  <script src="/js/supabase-config.js?v=20"></script>
-  <script src="/js/auth-db.js?v=20"></script>
-  <script src="/js/app.js?v=20"></script>
+  <script src="/js/platform-icons.js?v=21"></script>
+  <script src="/js/supabase-config.js?v=21"></script>
+  <script src="/js/auth-db.js?v=21"></script>
+  <script src="/js/app.js?v=21"></script>
 </body>
 </html>

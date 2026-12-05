@@ -2062,8 +2062,10 @@ input:checked + .slider:before {
 .auth-wrapper {
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 20px;
   padding: 16px 16px 48px 16px;
   z-index: 10;
 }
@@ -2643,6 +2645,139 @@ body.auth-screen-active .auth-card {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* --- WIDGET DE DOAÇÃO LIVEPIX (SOMENTE TELA INICIAL) --- */
+.livepix-support-widget {
+  width: 100%;
+  max-width: 280px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  z-index: 25;
+}
+
+.livepix-support-card {
+  width: 100%;
+  background: rgba(13, 10, 28, 0.84);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(6, 182, 212, 0.36);
+  border-radius: 20px;
+  padding: 12px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55), 0 0 24px rgba(6, 182, 212, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.livepix-support-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.livepix-support-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.livepix-support-title strong {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.2;
+}
+
+.livepix-support-title span {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.livepix-mascot-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid var(--accent-color);
+  flex-shrink: 0;
+}
+
+.livepix-minimize-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all var(--transition-fast);
+}
+
+.livepix-minimize-btn:hover {
+  color: var(--text-main);
+  border-color: var(--accent-color);
+}
+
+.livepix-minimize-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.livepix-iframe-box {
+  width: 100%;
+  height: 255px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.livepix-iframe-box iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.livepix-pill-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 8px;
+  border-radius: 9999px;
+  background: rgba(13, 10, 28, 0.88);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(6, 182, 212, 0.45);
+  color: var(--text-main);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5), 0 0 18px rgba(6, 182, 212, 0.18);
+  transition: transform var(--transition-fast), border-color var(--transition-fast);
+}
+
+.livepix-pill-trigger:hover {
+  transform: translateY(-2px);
+  border-color: #ec4899;
+}
+
+@media (min-width: 1040px) {
+  .livepix-support-widget {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    width: 262px;
+  }
 }
 
 /* --- RESPONSIVIDADE ADICIONAL --- */
