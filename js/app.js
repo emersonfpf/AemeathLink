@@ -47,12 +47,16 @@ let lastAdminTab = 'tab-links';
 let hasPendingLinkIconUpload = false;
 let adminLinksFilter = 'all';
 
+const CAROUSEL_AUTOPLAY_MS = 3600;
+
 const carousel3dState = {
   links: [],
   activeIndex: 0,
   hoverDir: 0,
   hoverTimer: null,
   repeatTimer: null,
+  autoPlayTimer: null,
+  isInteracting: false,
   stageBound: false,
   touchStartX: null,
   touchStartY: null,
@@ -125,6 +129,7 @@ function setActiveView(viewName) {
   if (viewName !== 'profile') {
     closeAdminModal(false);
     stopCarouselHoverScroll();
+    stopCarouselAutoPlay();
     document.body.classList.remove('preview-mobile-frame', 'font-style-modern', 'font-style-cyber', 'font-style-elegant');
     document.documentElement.style.removeProperty('--card-alpha');
     stopBgEffectAnimation();
@@ -1020,6 +1025,29 @@ function stopCarouselHoverScroll() {
   carousel3dState.hoverDir = 0;
 }
 
+function stopCarouselAutoPlay() {
+  if (carousel3dState.autoPlayTimer) {
+    clearInterval(carousel3dState.autoPlayTimer);
+    carousel3dState.autoPlayTimer = null;
+  }
+}
+
+function startCarouselAutoPlay() {
+  stopCarouselAutoPlay();
+  if (carousel3dState.links.length <= 1) return;
+  if (carousel3dState.isInteracting) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  carousel3dState.autoPlayTimer = setInterval(() => {
+    if (document.hidden || carousel3dState.isInteracting || carousel3dState.hoverDir !== 0) return;
+    if (carousel3dState.links.length <= 1) {
+      stopCarouselAutoPlay();
+      return;
+    }
+    stepCarousel3d(1);
+  }, CAROUSEL_AUTOPLAY_MS);
+}
+
 function stepCarousel3d(dir) {
   const n = carousel3dState.links.length;
   if (n <= 1) return;
@@ -1077,9 +1105,39 @@ function scheduleCarouselHoverScroll(dir) {
 
 function bindCarousel3dStageEvents() {
   if (carousel3dState.stageBound) return;
+  const section = document.getElementById('carouselLinksSection');
   const stage = document.getElementById('carousel3dStage');
   if (!stage) return;
   carousel3dState.stageBound = true;
+
+  // Pausa o autoplay enquanto o usuário interage com o carrossel (hover ou foco) e retoma ao sair
+  if (section) {
+    section.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse') {
+        carousel3dState.isInteracting = true;
+        stopCarouselAutoPlay();
+      }
+    });
+    section.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse') {
+        carousel3dState.isInteracting = false;
+        stopCarouselHoverScroll();
+        startCarouselAutoPlay();
+      }
+    });
+    section.addEventListener('focusin', (e) => {
+      if (e.target && typeof e.target.matches === 'function' && e.target.matches(':focus-visible')) {
+        carousel3dState.isInteracting = true;
+        stopCarouselAutoPlay();
+      }
+    });
+    section.addEventListener('focusout', (e) => {
+      if (!section.contains(e.relatedTarget)) {
+        carousel3dState.isInteracting = false;
+        startCarouselAutoPlay();
+      }
+    });
+  }
 
   // Hover no ícone seguinte/anterior gira o carrossel lateralmente sem barra de rolagem
   stage.addEventListener('pointermove', (e) => {
@@ -1126,12 +1184,18 @@ function bindCarousel3dStageEvents() {
   // Suporte a swipe em telas sensíveis ao toque (mobile)
   stage.addEventListener('touchstart', (e) => {
     if (!e.touches || e.touches.length !== 1) return;
+    carousel3dState.isInteracting = true;
+    stopCarouselAutoPlay();
     carousel3dState.touchStartX = e.touches[0].clientX;
     carousel3dState.touchStartY = e.touches[0].clientY;
   }, { passive: true });
 
   stage.addEventListener('touchend', (e) => {
-    if (carousel3dState.touchStartX === null || !e.changedTouches || !e.changedTouches.length) return;
+    carousel3dState.isInteracting = false;
+    if (carousel3dState.touchStartX === null || !e.changedTouches || !e.changedTouches.length) {
+      startCarouselAutoPlay();
+      return;
+    }
     const dx = e.changedTouches[0].clientX - carousel3dState.touchStartX;
     const dy = e.changedTouches[0].clientY - carousel3dState.touchStartY;
     carousel3dState.touchStartX = null;
@@ -1140,6 +1204,14 @@ function bindCarousel3dStageEvents() {
     if (Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(dy)) {
       stepCarousel3d(dx < 0 ? 1 : -1);
     }
+    startCarouselAutoPlay();
+  }, { passive: true });
+
+  stage.addEventListener('touchcancel', () => {
+    carousel3dState.isInteracting = false;
+    carousel3dState.touchStartX = null;
+    carousel3dState.touchStartY = null;
+    startCarouselAutoPlay();
   }, { passive: true });
 
   // Suporte a rolagem horizontal no trackpad ou Shift + scroll
@@ -1234,6 +1306,7 @@ function renderCarouselLinks(carouselLinks) {
   if (!section || !stage) return;
 
   stopCarouselHoverScroll();
+  stopCarouselAutoPlay();
 
   const prevActiveId = carousel3dState.links[carousel3dState.activeIndex]?.id || null;
   carousel3dState.links = carouselLinks || [];
@@ -1282,6 +1355,7 @@ function renderCarouselLinks(carouselLinks) {
         e.preventDefault();
         stopCarouselHoverScroll();
         stepCarousel3d(slot === 'left' ? -1 : 1);
+        if (!carousel3dState.isInteracting) startCarouselAutoPlay();
         return;
       }
       registerLinkClick(link.id);
@@ -1314,6 +1388,7 @@ function renderCarouselLinks(carouselLinks) {
         dot.addEventListener('click', () => {
           stopCarouselHoverScroll();
           goToCarousel3dIndex(idx);
+          if (!carousel3dState.isInteracting) startCarouselAutoPlay();
         });
         dotsEl.appendChild(dot);
       });
@@ -1324,6 +1399,7 @@ function renderCarouselLinks(carouselLinks) {
 
   bindCarousel3dStageEvents();
   updateCarousel3dPositions();
+  startCarouselAutoPlay();
 }
 
 function renderLinksList(links) {
