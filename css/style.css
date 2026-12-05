@@ -4,9 +4,9 @@
 
 /* --- VARIÁVEIS E TEMAS BASE --- */
 :root {
-  --font-heading: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: 'Orbitron', 'Plus Jakarta Sans', sans-serif;
   --font-tech: 'Orbitron', 'Plus Jakarta Sans', sans-serif;
-  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Orbitron', 'Plus Jakarta Sans', sans-serif;
   --max-width: 500px;
   --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
   --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
@@ -197,18 +197,48 @@ body.btn-shape-rounded-pill { --btn-radius: 9999px; }
 body.btn-shape-rounded-md { --btn-radius: 14px; }
 body.btn-shape-square { --btn-radius: 6px; }
 
-/* Estilos de Fonte */
+/* Estilos de Fonte (aplicados em todo o perfil e textos do sistema) */
 body.font-style-modern {
   --font-heading: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-tech: 'Plus Jakarta Sans', 'Inter', sans-serif;
 }
 body.font-style-cyber {
   --font-heading: 'Orbitron', 'Plus Jakarta Sans', sans-serif;
-  --font-body: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  --font-body: 'Orbitron', 'Plus Jakarta Sans', sans-serif;
+  --font-tech: 'Orbitron', 'Plus Jakarta Sans', sans-serif;
+  letter-spacing: 0.01em;
+}
+body.font-style-cyber .tab-btn {
+  font-size: 0.68rem;
+}
+body.font-style-cyber .profile-handle {
+  font-size: 0.85rem;
+}
+body.font-style-cyber .profile-bio,
+body.font-style-cyber .link-subtitle,
+body.font-style-cyber .carousel-3d-subtitle,
+body.font-style-cyber .tab-desc,
+body.font-style-cyber .helper-text,
+body.font-style-cyber .auth-header p {
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+body.font-style-cyber .link-title,
+body.font-style-cyber .carousel-3d-title {
+  font-size: 0.92rem;
+}
+body.font-style-cyber .btn,
+body.font-style-cyber .btn-admin-trigger,
+body.font-style-cyber .btn-copy-url,
+body.font-style-cyber .shape-btn,
+body.font-style-cyber .admin-filter-pill {
+  font-size: 0.78rem;
 }
 body.font-style-elegant {
   --font-heading: 'Playfair Display', Georgia, serif;
-  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Playfair Display', Georgia, serif;
+  --font-tech: 'Playfair Display', Georgia, serif;
 }
 
 /* --- RESET & REGRAS BÁSICAS --- */

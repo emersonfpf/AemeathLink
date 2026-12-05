@@ -12,7 +12,7 @@
 alter table public.profiles
   add column if not exists bg_effect text not null default 'none',
   add column if not exists card_opacity integer not null default 85,
-  add column if not exists font_style text not null default 'modern',
+  add column if not exists font_style text not null default 'cyber',
   add column if not exists featured_media_url text not null default '';
 
 do $$

@@ -74,7 +74,7 @@ const AuthDB = (() => {
         wallpaperOverlay: Number(dbProfile.wallpaper_overlay ?? 40),
         bgEffect: dbProfile.bg_effect || 'none',
         cardOpacity: Number(dbProfile.card_opacity ?? 85),
-        fontStyle: dbProfile.font_style || 'modern',
+        fontStyle: dbProfile.font_style || 'cyber',
         featuredMediaUrl: dbProfile.featured_media_url || ''
       },
       links: (dbLinks || []).map((l, idx) => ({
@@ -372,7 +372,7 @@ const AuthDB = (() => {
       wallpaper_overlay: Number(state.settings.wallpaperOverlay || 40),
       bg_effect: state.settings.bgEffect || 'none',
       card_opacity: Math.max(25, Math.min(100, Number(state.settings.cardOpacity ?? 85))),
-      font_style: state.settings.fontStyle || 'modern',
+      font_style: state.settings.fontStyle || 'cyber',
       featured_media_url: state.settings.featuredMediaUrl || ''
     };
 

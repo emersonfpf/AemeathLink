@@ -27,7 +27,7 @@ const CLEAN_INITIAL_DATA = {
     wallpaperOverlay: 40,
     bgEffect: 'none',
     cardOpacity: 85,
-    fontStyle: 'modern',
+    fontStyle: 'cyber',
     featuredMediaUrl: ''
   },
   links: []
@@ -130,7 +130,9 @@ function setActiveView(viewName) {
     closeAdminModal(false);
     stopCarouselHoverScroll();
     stopCarouselAutoPlay();
+    renderFeaturedMedia('');
     document.body.classList.remove('preview-mobile-frame', 'font-style-modern', 'font-style-cyber', 'font-style-elegant');
+    document.body.classList.add('font-style-cyber');
     document.documentElement.style.removeProperty('--card-alpha');
     stopBgEffectAnimation();
     document.documentElement.setAttribute('data-theme', 'cyber-neon');
@@ -447,7 +449,7 @@ function applyVisualSettingsOnly() {
   applyTheme(appState.settings.theme, false);
   applyButtonShape(appState.settings.buttonShape, false);
   applyCardOpacity(appState.settings.cardOpacity ?? 85, false);
-  applyFontStyle(appState.settings.fontStyle || 'modern', false);
+  applyFontStyle(appState.settings.fontStyle || 'cyber', false);
   applyBgEffect(appState.settings.bgEffect || 'none', false);
   applyWallpaper(
     appState.settings.wallpaper,
@@ -985,11 +987,28 @@ function renderFeaturedMedia(rawUrl) {
   const media = parseFeaturedMediaEmbed(rawUrl);
   if (!media) {
     container.style.display = 'none';
-    container.innerHTML = '';
+    if (container.dataset.embedUrl || container.innerHTML !== '') {
+      delete container.dataset.embedUrl;
+      delete container.dataset.provider;
+      container.innerHTML = '';
+    }
     return;
   }
 
   container.style.display = 'block';
+
+  // Preserva o iframe já montado para a música/vídeo continuar tocando sem interromper ao abrir/fechar edição
+  if (
+    container.dataset.embedUrl === media.embedUrl &&
+    container.dataset.provider === media.provider &&
+    container.querySelector('iframe')
+  ) {
+    return;
+  }
+
+  container.dataset.embedUrl = media.embedUrl;
+  container.dataset.provider = media.provider;
+
   const safeSrc = escapeHtml(media.embedUrl);
   if (media.provider === 'spotify') {
     container.innerHTML = `
@@ -1745,9 +1764,9 @@ function applyCardOpacity(opacity = 85, shouldSync = true, debouncedSync = false
   if (shouldSync) syncProfileSettings(debouncedSync);
 }
 
-function applyFontStyle(fontStyle = 'modern', shouldSync = true) {
+function applyFontStyle(fontStyle = 'cyber', shouldSync = true) {
   const valid = ['modern', 'cyber', 'elegant'];
-  if (!valid.includes(fontStyle)) fontStyle = 'modern';
+  if (!valid.includes(fontStyle)) fontStyle = 'cyber';
 
   document.body.classList.remove('font-style-modern', 'font-style-cyber', 'font-style-elegant');
   document.body.classList.add(`font-style-${fontStyle}`);
@@ -2445,7 +2464,7 @@ function populateAdminFields() {
   applyTheme(settings.theme, false);
   applyButtonShape(settings.buttonShape, false);
   applyCardOpacity(settings.cardOpacity ?? 85, false);
-  applyFontStyle(settings.fontStyle || 'modern', false);
+  applyFontStyle(settings.fontStyle || 'cyber', false);
   applyBgEffect(settings.bgEffect || 'none', false);
   applyWallpaper(settings.wallpaper, settings.wallpaperBlur, settings.wallpaperOverlay, false);
 
