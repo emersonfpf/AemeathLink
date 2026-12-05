@@ -7,7 +7,8 @@ const AuthDB = (() => {
   const RESERVED_USERNAMES = [
     'admin', 'api', 'app', 'auth', 'css', 'js', 'assets', 'logo', 'wallpaper', 'supabase',
     'login', 'signup', 'register', 'logout', 'settings', 'dashboard',
-    'index', 'index.html', 'privacy', 'terms', 'support', 'help'
+    'index', 'index.html', 'privacy', 'privacidade', 'privacidade.html',
+    'terms', 'termos', 'termos.html', 'support', 'help'
   ];
 
   function sanitizeUsername(raw) {

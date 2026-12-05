@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="cyber-neon">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Política de Privacidade | Aemeath Link</title>
+  <link rel="icon" type="image/gif" href="/Aemeath/happy.gif">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: radial-gradient(circle at 50% 0%, #1c1335 0%, #0b0917 80%);
+      color: #f8fafc;
+      min-height: 100vh;
+      padding: 36px 16px 60px;
+      line-height: 1.65;
+    }
+    .legal-card {
+      max-width: 760px;
+      margin: 0 auto;
+      background: rgba(18, 14, 34, 0.88);
+      border: 1px solid rgba(6, 182, 212, 0.32);
+      border-radius: 22px;
+      padding: 36px 32px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .legal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding-bottom: 20px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid rgba(6, 182, 212, 0.22);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+    .brand img.mascot {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 2px solid #06b6d4;
+    }
+    .brand img.wordmark { height: 24px; width: auto; }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: rgba(6, 182, 212, 0.14);
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      color: #67e8f9;
+      font-size: 0.86rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .back-btn:hover { background: rgba(6, 182, 212, 0.25); }
+    h1 {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 1.75rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .updated {
+      font-size: 0.84rem;
+      color: #94a3b8;
+      margin-bottom: 24px;
+    }
+    h2 {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #67e8f9;
+      margin: 22px 0 8px;
+    }
+    p, li { color: #cbd5e1; font-size: 0.94rem; }
+    ul { padding-left: 20px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+    a { color: #38bdf8; }
+    .footer-links {
+      margin-top: 32px;
+      padding-top: 18px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.85rem;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+  <main class="legal-card">
+    <header class="legal-header">
+      <a href="/" class="brand">
+        <img src="/Aemeath/happy.gif" alt="Aemeath" class="mascot">
+        <img src="/logo/aemeath-wordmark.png" alt="Aemeath Link" class="wordmark">
+      </a>
+      <a href="/" class="back-btn">← Voltar ao Aemeath Link</a>
+    </header>
+
+    <h1>Política de Privacidade</h1>
+    <p class="updated">Última atualização: Dezembro de 2026</p>
+
+    <p>O <strong>Aemeath Link</strong> (<a href="https://aemeath-link.vercel.app">aemeath-link.vercel.app</a>) respeita a sua privacidade e coleta apenas o mínimo estritamente necessário para o funcionamento da sua página de links.</p>
+
+    <h2>1. Dados que coletamos</h2>
+    <ul>
+      <li><strong>Dados de autenticação:</strong> endereço de e-mail, nome exibido e foto de perfil pública fornecidos ao criar conta com e-mail/senha ou ao entrar via <strong>Google</strong> ou <strong>Discord</strong> (escopos básicos: perfil e e-mail).</li>
+      <li><strong>Dados do seu perfil público:</strong> nome de usuário escolhido, biografia, links adicionados, tema visual e mídias (imagens/GIFs) enviadas voluntariamente por você.</li>
+    </ul>
+
+    <h2>2. Como utilizamos esses dados</h2>
+    <ul>
+      <li>Autenticar sua conta e permitir a vinculação opcional de múltiplos métodos de login (Google e Discord).</li>
+      <li>Exibir sua página pública de links no endereço exclusivo escolhido por você.</li>
+      <li>Enviar e-mails transacionais essenciais (confirmação de cadastro e redefinição de senha).</li>
+    </ul>
+    <p style="margin-top: 8px;">Não vendemos, alugamos nem compartilhamos seus dados pessoais com terceiros para fins publicitários.</p>
+
+    <h2>3. Armazenamento e segurança</h2>
+    <p>Os dados e arquivos enviados são armazenados com infraestrutura da <strong>Supabase</strong> protegida por criptografia em trânsito (HTTPS/TLS) e políticas de isolamento por usuário (Row Level Security). Imagens antigas de avatar, wallpaper ou ícones substituídas por você são removidas automaticamente do armazenamento.</p>
+
+    <h2>4. Seus direitos e exclusão de conta (LGPD)</h2>
+    <p>Você pode editar seus dados ou <strong>excluir permanentemente sua conta</strong>, perfil, links e mídias a qualquer momento dentro do painel do usuário (aba <strong>Conta ➔ Segurança & Senha ➔ Excluir Conta</strong>).</p>
+
+    <h2>5. Contato</h2>
+    <p>Em caso de dúvidas sobre privacidade ou proteção de dados, entre em contato pelo e-mail: <a href="mailto:aemeathlink@gmail.com">aemeathlink@gmail.com</a>.</p>
+
+    <footer class="footer-links">
+      <span>✦ Aemeath Link</span>
+      <a href="/termos.html">Termos de Serviço</a>
+    </footer>
+  </main>
+</body>
+</html>
