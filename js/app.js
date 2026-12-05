@@ -2326,9 +2326,11 @@ function selectPlatform(platformKey) {
 
   currentSelectedPlatformKey = platformKey;
   const platform = PLATFORM_ICONS[platformKey];
+  const isCopyMode = document.getElementById('linkInputType')?.value === 'copy';
   const iconInput = document.getElementById('linkInputIcon');
   const titleInput = document.getElementById('linkInputTitle');
   const urlInput = document.getElementById('linkInputUrl');
+  const copyInput = document.getElementById('linkInputCopyValue');
   const prefixTag = document.getElementById('urlPrefixTag');
   const detectBadge = document.getElementById('platformDetectBadge');
   const detectBadgeIcon = document.getElementById('detectBadgeIcon');
@@ -2347,21 +2349,26 @@ function selectPlatform(platformKey) {
     urlInput.placeholder = platform.placeholder || '@usuario ou /canal';
   }
 
+  if (copyInput) {
+    copyInput.placeholder = platform.copyPlaceholder || 'Ex.: UID 701234567, SeuNick#BR1, contato@email.com ou chave Pix';
+  }
+
   if (titleInput && (!titleInput.value || titleInput.value.trim() === '')) {
-    titleInput.value = platform.defaultTitle;
+    titleInput.value = isCopyMode ? (platform.copyTitle || platform.defaultTitle) : platform.defaultTitle;
   }
 
   document.querySelectorAll('.platform-btn-pick').forEach(b => {
     b.classList.toggle('active', b.dataset.platformKey === platformKey);
   });
+  document.querySelectorAll('.sticker-pick-btn').forEach(s => s.classList.remove('active'));
 
   if (detectBadge) {
-    detectBadge.style.display = 'flex';
+    detectBadge.style.display = isCopyMode ? 'none' : 'flex';
     if (detectBadgeIcon) detectBadgeIcon.innerHTML = platform.svg;
     if (detectBadgeText) detectBadgeText.textContent = `Plataforma: ${platform.name} (digite apenas @ ou /)`;
   }
 
-  updateResolvedPreview();
+  if (!isCopyMode) updateResolvedPreview();
 }
 
 function updateLinkIconMiniPreview(iconVal) {
@@ -2985,6 +2992,15 @@ function setLinkModalType(type = 'url') {
   document.querySelectorAll('.link-type-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.linkType === mode);
   });
+
+  if (currentSelectedPlatformKey && typeof PLATFORM_ICONS !== 'undefined' && PLATFORM_ICONS[currentSelectedPlatformKey]) {
+    const platform = PLATFORM_ICONS[currentSelectedPlatformKey];
+    if (copyInput && mode === 'copy') {
+      copyInput.placeholder = platform.copyPlaceholder || 'Ex.: UID 701234567, SeuNick#BR1, contato@email.com ou chave Pix';
+    }
+    const detectBadge = document.getElementById('platformDetectBadge');
+    if (detectBadge) detectBadge.style.display = mode === 'copy' ? 'none' : 'flex';
+  }
 }
 
 function openLinkEditModal(linkId = null) {
@@ -3029,7 +3045,7 @@ function openLinkEditModal(linkId = null) {
     document.getElementById('linkInputHighlight').checked = !!link.highlight;
     document.getElementById('linkInputActive').checked = link.active !== false;
 
-    if (!isCopy && link.icon && typeof PLATFORM_ICONS !== 'undefined' && PLATFORM_ICONS[link.icon.toLowerCase()]) {
+    if (link.icon && typeof PLATFORM_ICONS !== 'undefined' && PLATFORM_ICONS[link.icon.toLowerCase()]) {
       selectPlatform(link.icon.toLowerCase());
     } else {
       updateLinkIconMiniPreview(link.icon || '');

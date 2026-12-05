@@ -66,7 +66,29 @@ const PLATFORM_ICONS = {
     domains: ['discord.gg', 'discord.com'],
     baseUrl: 'https://discord.gg/',
     placeholder: 'Código de convite ou link completo',
-    defaultTitle: 'Servidor no Discord'
+    defaultTitle: 'Servidor no Discord',
+    copyTitle: 'Meu Discord',
+    copyPlaceholder: 'Ex.: seunick (usuário do Discord)'
+  },
+  wutheringwaves: {
+    name: 'Wuthering Waves',
+    svg: `<svg viewBox="-2 -6 74 74" width="22" height="22" fill="currentColor"><path d="M0 .08093v.00338l11.08982.00727c3.51699-.1166 5.20716 2.79578 5.57353 4.40235l9.90266 52.44843h.01155l7.35825-38.00337-2.0385-9.21528h3.77654c2.31395 0 4.56848 1.74369 4.92114 3.55672l8.49393 43.67543 9.63996-50.43308c.37022-2.5275-1.00458-5.85932-3.16312-6.4447l7.6984.00493c3.9103.0026 6.45807 2.36336 6.32673 5.22407.01419 1.61929-10.206 56.09476-10.206 56.09476l-17.49329.01376-4.87663-21.9938-3.55187 21.9629-17.44132-.01169L5.59711 6.52745C4.78426 3.74855 2.09601.17235.00001.07755Z"/></svg>`,
+    domains: ['wutheringwaves.kurogames.com', 'kurogames.com', 'wuwatracker.com'],
+    baseUrl: 'https://wutheringwaves.kurogames.com/',
+    placeholder: 'Link do perfil ou mude para "Copiar ao Clicar" para o UID',
+    defaultTitle: 'Wuthering Waves',
+    copyTitle: 'UID Wuthering Waves',
+    copyPlaceholder: 'Ex.: 701234567 (seu UID no jogo)'
+  },
+  riot: {
+    name: 'Riot Account',
+    svg: `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M13.458.86 0 7.093l3.353 12.761 2.552-.313-.701-8.024.838-.373 1.447 8.202 4.361-.535-.775-8.857.83-.37 1.591 9.025 4.412-.542-.849-9.708.84-.374 1.74 9.87L24 17.318V3.5Zm.316 19.356.222 1.256L24 23.14v-4.18l-10.22 1.256Z"/></svg>`,
+    domains: ['riotgames.com', 'op.gg', 'tracker.gg', 'u.gg', 'porofessor.gg', 'blitz.gg'],
+    baseUrl: 'https://www.riotgames.com/',
+    placeholder: 'Link OP.GG / Tracker.gg ou use "Copiar ao Clicar" para Riot ID',
+    defaultTitle: 'Riot Account',
+    copyTitle: 'Riot ID',
+    copyPlaceholder: 'Ex.: SeuNick#BR1'
   },
   telegram: {
     name: 'Telegram',
