@@ -2650,7 +2650,7 @@ body.auth-screen-active .auth-card {
 /* --- WIDGET DE DOAÇÃO LIVEPIX (SOMENTE TELA INICIAL) --- */
 .livepix-support-widget {
   width: 100%;
-  max-width: 280px;
+  max-width: 256px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -2735,11 +2735,11 @@ body.auth-screen-active .auth-card {
 
 .livepix-iframe-box {
   width: 100%;
-  height: 255px;
+  aspect-ratio: 2 / 3;
+  min-height: 330px;
   border-radius: 14px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: transparent;
 }
 
 .livepix-iframe-box iframe {
@@ -2776,7 +2776,7 @@ body.auth-screen-active .auth-card {
     position: fixed;
     right: 24px;
     bottom: 24px;
-    width: 262px;
+    width: 246px;
   }
 }
 
