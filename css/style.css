@@ -2358,6 +2358,45 @@ body.auth-screen-active .auth-card {
   transform: translateY(-2px);
 }
 
+.btn-oauth-twitch {
+  background: #9146FF;
+  color: #ffffff;
+  border-color: #9146FF;
+}
+
+.btn-oauth-twitch:hover {
+  background: #772CE8;
+  transform: translateY(-2px);
+}
+
+.btn-oauth-github {
+  background: #24292F;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.btn-oauth-github:hover {
+  background: #32383F;
+  border-color: rgba(255, 255, 255, 0.4);
+  transform: translateY(-2px);
+}
+
+.oauth-grid-4 {
+  gap: 11px;
+}
+
+.oauth-grid-4 .btn-oauth {
+  padding: 13px 14px;
+  border-radius: 13px;
+  font-size: 0.86rem;
+}
+
+@media (max-width: 360px) {
+  .oauth-grid-4 {
+    grid-template-columns: 1fr;
+  }
+}
+
 .btn-logout-icon:hover {
   background: #ef4444;
   border-color: #ef4444;
@@ -2455,6 +2494,17 @@ body.auth-screen-active .auth-card {
 .identity-icon.discord {
   background: #5865F2;
   color: #ffffff;
+}
+
+.identity-icon.twitch {
+  background: #9146FF;
+  color: #ffffff;
+}
+
+.identity-icon.github {
+  background: #24292F;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
 }
 
 .identity-meta {
