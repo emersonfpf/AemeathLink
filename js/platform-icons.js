@@ -273,7 +273,7 @@ const AEMEATH_STICKERS = [
   { key: 'happy', label: 'Happy', path: '/Aemeath/happy.gif' },
   { key: 'festive', label: 'Festive', path: '/Aemeath/festive.gif' },
   { key: 'love2', label: 'Love', path: '/Aemeath/love2.gif' },
-  { key: 'discord', label: 'Discord', path: '/Aemeath/discord.gif' },
+  { key: 'discord', label: 'Negado', path: '/Aemeath/discord.gif' },
   { key: 'keyboard', label: 'Typing', path: '/Aemeath/keyboard.gif' },
   { key: 'notification', label: 'Alert', path: '/Aemeath/notification.gif' },
   { key: 'money', label: 'Money', path: '/Aemeath/money.gif' },

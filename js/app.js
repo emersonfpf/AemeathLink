@@ -130,7 +130,7 @@ function setActiveView(viewName) {
     stopCarouselHoverScroll();
     stopCarouselAutoPlay();
     renderFeaturedMedia('');
-    document.body.classList.remove('preview-mobile-frame', 'font-style-modern', 'font-style-cyber', 'font-style-elegant');
+    document.body.classList.remove('font-style-modern', 'font-style-cyber', 'font-style-elegant');
     document.body.classList.add('font-style-cyber');
     document.documentElement.style.removeProperty('--card-alpha');
     stopBgEffectAnimation();
@@ -2116,16 +2116,16 @@ const MASCOT_BADGE_GROUPS = [
     group: '✦ Emotes Aemeath (GIF)',
     items: [
       { value: 'gif:happy Online', gif: '/Aemeath/happy.gif', label: 'Online', hint: 'Disponível' },
-      { value: 'gif:festive Em Live', gif: '/Aemeath/festive.gif', label: 'Em Live', hint: 'Transmitindo' },
-      { value: 'gif:keyboard No PC', gif: '/Aemeath/keyboard.gif', label: 'No PC', hint: 'Criando' },
+      { value: 'gif:festive Live', gif: '/Aemeath/festive.gif', label: 'Live', hint: 'Ao vivo' },
+      { value: 'gif:keyboard Criando', gif: '/Aemeath/keyboard.gif', label: 'Criando', hint: 'No PC' },
       { value: 'gif:score Jogando', gif: '/Aemeath/score.gif', label: 'Jogando', hint: 'Em partida' },
-      { value: 'gif:discord No Discord', gif: '/Aemeath/discord.gif', label: 'No Discord', hint: 'Em call' },
-      { value: 'gif:love2 Com Carinho', gif: '/Aemeath/love2.gif', label: 'Com Carinho', hint: 'Vibe fofa' },
-      { value: 'gif:notification Novidades', gif: '/Aemeath/notification.gif', label: 'Novidades', hint: 'Fique ligado' },
-      { value: 'gif:cake Comemorando', gif: '/Aemeath/cake.gif', label: 'Comemorando', hint: 'Dia especial' },
-      { value: 'gif:money Apoie!', gif: '/Aemeath/money.gif', label: 'Apoie!', hint: 'Pix / Loja' },
-      { value: 'gif:exhausted Sem Bateria', gif: '/Aemeath/exhausted.gif', label: 'Sem Bateria', hint: 'Cansado' },
-      { value: 'gif:angry Modo Fúria', gif: '/Aemeath/angry.gif', label: 'Modo Fúria', hint: 'Tryhard' },
+      { value: 'gif:discord Negado', gif: '/Aemeath/discord.gif', label: 'Negado', hint: 'Recusando' },
+      { value: 'gif:love2 Carinho', gif: '/Aemeath/love2.gif', label: 'Carinho', hint: 'Vibe fofa' },
+      { value: 'gif:notification Novidades', gif: '/Aemeath/notification.gif', label: 'Novidades', hint: 'Aviso' },
+      { value: 'gif:cake Festa', gif: '/Aemeath/cake.gif', label: 'Festa', hint: 'Comemorando' },
+      { value: 'gif:money Apoie', gif: '/Aemeath/money.gif', label: 'Apoie', hint: 'Pix / Loja' },
+      { value: 'gif:exhausted Cansado', gif: '/Aemeath/exhausted.gif', label: 'Cansado', hint: 'Sem bateria' },
+      { value: 'gif:angry Tiltado', gif: '/Aemeath/angry.gif', label: 'Tiltado', hint: 'Modo fúria' },
       { value: 'gif:dead AFK', gif: '/Aemeath/dead.gif', label: 'AFK', hint: 'Ausente' }
     ]
   },
@@ -2133,16 +2133,16 @@ const MASCOT_BADGE_GROUPS = [
     group: 'Emojis Clássicos',
     items: [
       { value: '🌸 Online', emoji: '🌸', label: 'Online', hint: 'Clássico' },
-      { value: '🎮 Em Live', emoji: '🎮', label: 'Em Live', hint: 'Streaming' },
+      { value: '🎮 Live', emoji: '🎮', label: 'Live', hint: 'Streaming' },
       { value: '✦ Cyber', emoji: '✦', label: 'Cyber', hint: 'Estrela' },
-      { value: '⚡ Criando', emoji: '⚡', label: 'Criando', hint: 'Foco' },
+      { value: '⚡ Foco', emoji: '⚡', label: 'Foco', hint: 'Criando' },
       { value: '💤 AFK', emoji: '💤', label: 'AFK', hint: 'Dormindo' }
     ]
   },
   {
     group: 'Visibilidade',
     items: [
-      { value: 'none', emoji: '🚫', label: 'Ocultar Badge', hint: 'Sem status' }
+      { value: 'none', emoji: '🚫', label: 'Ocultar', hint: 'Sem badge' }
     ]
   }
 ];
@@ -2157,7 +2157,7 @@ function closeMascotBadgeDropdown() {
 function buildMascotPreviewMarkup(rawValue) {
   const val = rawValue || 'gif:happy Online';
   if (val === 'none') {
-    return '<span class="mascot-option-emoji">🚫</span><span>Ocultar Badge</span>';
+    return '<span class="mascot-option-emoji">🚫</span><span>Ocultar</span>';
   }
   const parts = val.split(' ');
   const firstToken = parts[0] || '🌸';
@@ -3117,18 +3117,6 @@ function initEventHandlers() {
 
   const btnPreviewPublic = document.getElementById('btnPreviewPublic');
   if (btnPreviewPublic) btnPreviewPublic.addEventListener('click', () => closeAdminModal());
-
-  const btnTogglePreviewDevice = document.getElementById('btnTogglePreviewDevice');
-  if (btnTogglePreviewDevice) {
-    btnTogglePreviewDevice.addEventListener('click', () => {
-      const isMobile = document.body.classList.toggle('preview-mobile-frame');
-      btnTogglePreviewDevice.classList.toggle('active', isMobile);
-      btnTogglePreviewDevice.innerHTML = isMobile
-        ? '<i data-lucide="monitor"></i> <span>Desktop</span>'
-        : '<i data-lucide="smartphone"></i> <span>Mobile</span>';
-      refreshLucideIcons();
-    });
-  }
 
   // Mídia em Destaque (Spotify / YouTube)
   const btnSaveFeaturedMedia = document.getElementById('btnSaveFeaturedMedia');
