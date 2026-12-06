@@ -40,7 +40,6 @@ let isLocalFallbackMode = false;
 let isOwnerViewing = false;
 let viewingUsername = null;
 let profileSyncTimer = null;
-let usernameCheckTimer = null;
 let authBootstrapped = false;
 let loadedDashboardUserId = null;
 let lastAdminTab = 'tab-links';
@@ -277,6 +276,7 @@ function syncProfileSettings(debounced = false) {
 document.addEventListener('DOMContentLoaded', () => {
   renderPlatformPicker();
   renderAemeathStickerPicker();
+  renderMascotBadgePicker();
   initEventHandlers();
   initAuthHandlers();
   bootstrapApp();
@@ -298,19 +298,10 @@ async function bootstrapApp() {
           currentSession = session;
           const uid = session && session.user ? session.user.id : null;
 
-          if (event === 'PASSWORD_RECOVERY') {
-            if (!viewingUsername && loadedDashboardUserId !== uid) {
-              await openOwnerDashboard();
-            }
-            openPasswordResetModal();
-          } else if (event === 'SIGNED_IN' && !viewingUsername) {
+          if (event === 'SIGNED_IN' && !viewingUsername) {
             // Evita recarregar o painel ao simplesmente trocar de guia no navegador!
             if (loadedDashboardUserId !== uid) {
               await openOwnerDashboard();
-            }
-            const params = new URLSearchParams(window.location.search);
-            if (params.get('recovery') === '1') {
-              openPasswordResetModal();
             }
           } else if (event === 'SIGNED_OUT') {
             loadedDashboardUserId = null;
@@ -385,13 +376,19 @@ function showAuthScreen(showSetupNotice) {
   // Verifica se veio do botão "Reivindicar @usuario" da tela 404
   const params = new URLSearchParams(window.location.search);
   const claim = params.get('claim');
-  if (claim) {
-    switchAuthMode('signup');
-    const signupUserInput = document.getElementById('signupUsername');
-    if (signupUserInput) {
-      signupUserInput.value = AuthDB.sanitizeUsername(claim);
-      triggerUsernameCheck(signupUserInput.value);
+  const claimNotice = document.getElementById('claimUsernameNotice');
+  const claimLabel = document.getElementById('claimUsernameLabel');
+  if (claim && claimNotice && claimLabel) {
+    const cleanClaim = AuthDB.sanitizeUsername(claim);
+    if (cleanClaim) {
+      claimLabel.textContent = `@${cleanClaim}`;
+      claimNotice.style.display = 'flex';
+      try { sessionStorage.setItem('aemeath_claim_username', cleanClaim); } catch (_) {}
+    } else {
+      claimNotice.style.display = 'none';
     }
+  } else if (claimNotice) {
+    claimNotice.style.display = 'none';
   }
 
   setActiveView('auth');
@@ -442,6 +439,21 @@ async function openOwnerDashboard() {
     return;
   }
 
+  // Se veio de "Reivindicar @usuario", abre direto na aba Perfil com aviso amigável
+  let claimedHandle = '';
+  try {
+    claimedHandle = sessionStorage.getItem('aemeath_claim_username') || '';
+    if (claimedHandle) sessionStorage.removeItem('aemeath_claim_username');
+  } catch (_) {}
+
+  if (claimedHandle && appState.profile.handle !== claimedHandle) {
+    openAdminModal('tab-profile');
+    const inputHandle = document.getElementById('inputHandle');
+    if (inputHandle) inputHandle.value = claimedHandle;
+    showToast(`Personalize e salve para usar @${claimedHandle}!`);
+    return;
+  }
+
   openAdminModal('tab-links');
 }
 
@@ -466,64 +478,9 @@ function refreshLucideIcons() {
 }
 
 /* ========================================================
-   EVENTOS DE AUTENTICAÇÃO (LOGIN, CADASTRO, GOOGLE, DISCORD)
+   EVENTOS DE AUTENTICAÇÃO (OAUTH GOOGLE & DISCORD — SEM SENHAS)
    ======================================================== */
-function switchAuthMode(mode) {
-  const loginForm = document.getElementById('loginForm');
-  const signupForm = document.getElementById('signupForm');
-  const authMascot = document.getElementById('authMascotGif');
-  document.querySelectorAll('.auth-tab-btn').forEach(btn => {
-    const active = btn.dataset.authMode === mode;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-selected', active ? 'true' : 'false');
-  });
-  if (loginForm) loginForm.style.display = mode === 'login' ? 'flex' : 'none';
-  if (signupForm) signupForm.style.display = mode === 'signup' ? 'flex' : 'none';
-  if (authMascot) {
-    authMascot.src = mode === 'signup' ? '/Aemeath/festive.gif' : '/Aemeath/happy.gif';
-  }
-}
-
-function triggerUsernameCheck(rawVal) {
-  const feedback = document.getElementById('usernameCheckFeedback');
-  if (!feedback) return;
-
-  const check = AuthDB.validateUsername(rawVal);
-  if (!rawVal || rawVal.trim() === '') {
-    feedback.textContent = '';
-    feedback.className = 'username-feedback';
-    return;
-  }
-
-  if (!check.valid) {
-    feedback.textContent = check.message;
-    feedback.className = 'username-feedback err';
-    return;
-  }
-
-  if (!isSupabaseConfigured()) {
-    feedback.textContent = `@${check.clean} (formato válido)`;
-    feedback.className = 'username-feedback ok';
-    return;
-  }
-
-  feedback.textContent = 'Verificando disponibilidade...';
-  feedback.className = 'username-feedback';
-
-  clearTimeout(usernameCheckTimer);
-  usernameCheckTimer = setTimeout(async () => {
-    const res = await AuthDB.checkUsernameAvailable(check.clean);
-    feedback.textContent = res.message;
-    feedback.className = `username-feedback ${res.available ? 'ok' : 'err'}`;
-  }, 400);
-}
-
 function initAuthHandlers() {
-  // Troca de aba Entrar / Criar Conta
-  document.querySelectorAll('.auth-tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => switchAuthMode(btn.dataset.authMode));
-  });
-
   // Botão Testar Modo Local (caso Supabase ainda não esteja configurado)
   const btnEnterLocalMode = document.getElementById('btnEnterLocalMode');
   if (btnEnterLocalMode) {
@@ -531,161 +488,6 @@ function initAuthHandlers() {
       isLocalFallbackMode = true;
       openOwnerDashboard();
       showToast('Modo local ativado. Conecte o Supabase para salvar na nuvem!');
-    });
-  }
-
-  // Checagem ao vivo do @usuario no cadastro
-  const signupUsername = document.getElementById('signupUsername');
-  if (signupUsername) {
-    signupUsername.addEventListener('input', () => {
-      const clean = AuthDB.sanitizeUsername(signupUsername.value);
-      if (signupUsername.value !== clean) signupUsername.value = clean;
-      triggerUsernameCheck(clean);
-    });
-  }
-
-  // Login com Email e Senha
-  const loginForm = document.getElementById('loginForm');
-  if (loginForm) {
-    loginForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!isSupabaseConfigured()) {
-        showToast('Configure suas chaves do Supabase em js/supabase-config.js primeiro.', 'error');
-        return;
-      }
-
-      const email = document.getElementById('loginEmail').value.trim();
-      const password = document.getElementById('loginPassword').value;
-      const btn = document.getElementById('btnLoginSubmit');
-
-      try {
-        if (btn) btn.disabled = true;
-        await AuthDB.signInWithEmail(email, password);
-        showToast('Bem-vindo(a) de volta ao Aemeath Link!');
-      } catch (err) {
-        showToast(translateAuthError(err), 'error');
-      } finally {
-        if (btn) btn.disabled = false;
-      }
-    });
-  }
-
-  // Cadastro com Email, Senha e @usuario único
-  const signupForm = document.getElementById('signupForm');
-  if (signupForm) {
-    signupForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!isSupabaseConfigured()) {
-        showToast('Configure suas chaves do Supabase em js/supabase-config.js primeiro.', 'error');
-        return;
-      }
-
-      const username = document.getElementById('signupUsername').value.trim();
-      const email = document.getElementById('signupEmail').value.trim();
-      const password = document.getElementById('signupPassword').value;
-      const btn = document.getElementById('btnSignupSubmit');
-
-      const pwdCheck = AuthDB.validatePasswordStrength(password);
-      if (!pwdCheck.valid) {
-        showToast(pwdCheck.message, 'error');
-        return;
-      }
-
-      try {
-        if (btn) btn.disabled = true;
-        const result = await AuthDB.signUpWithEmail(email, password, username);
-
-        if (result && result.session) {
-          showToast('Conta criada com sucesso! Bem-vindo(a)!');
-        } else {
-          showToast('Conta criada! Verifique seu e-mail para confirmar e entrar.', 'success');
-          switchAuthMode('login');
-        }
-      } catch (err) {
-        showToast(translateAuthError(err), 'error');
-      } finally {
-        if (btn) btn.disabled = false;
-      }
-    });
-  }
-
-  // Recuperar Senha
-  const btnForgot = document.getElementById('btnForgotPassword');
-  if (btnForgot) {
-    btnForgot.addEventListener('click', async () => {
-      if (!isSupabaseConfigured()) {
-        showToast('Configure o Supabase para recuperar senhas.', 'error');
-        return;
-      }
-      const emailInput = document.getElementById('loginEmail');
-      const email = (emailInput && emailInput.value.trim()) || prompt('Digite seu e-mail cadastrado:');
-      if (!email) return;
-
-      try {
-        await AuthDB.sendPasswordReset(email);
-        showToast('Link de redefinição enviado! Verifique sua caixa de entrada e spam.');
-      } catch (err) {
-        showToast(translateAuthError(err), 'error');
-      }
-    });
-  }
-
-  // Modal de Redefinição de Senha (ao clicar no link recebido por e-mail)
-  const closePasswordResetBtn = document.getElementById('closePasswordResetBtn');
-  if (closePasswordResetBtn) closePasswordResetBtn.addEventListener('click', closePasswordResetModal);
-
-  const passwordResetForm = document.getElementById('passwordResetForm');
-  if (passwordResetForm) {
-    passwordResetForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const newPwd = document.getElementById('recoveryNewPassword').value;
-      const confirmPwd = document.getElementById('recoveryConfirmPassword').value;
-      const btn = document.getElementById('btnSubmitPasswordReset');
-
-      if (newPwd !== confirmPwd) {
-        showToast('As senhas não conferem.', 'error');
-        return;
-      }
-
-      try {
-        if (btn) btn.disabled = true;
-        await AuthDB.updatePassword(newPwd);
-        passwordResetForm.reset();
-        closePasswordResetModal();
-        window.history.replaceState({}, document.title, window.location.pathname);
-        showToast('Nova senha definida com sucesso!');
-      } catch (err) {
-        showToast(translateAuthError(err), 'error');
-      } finally {
-        if (btn) btn.disabled = false;
-      }
-    });
-  }
-
-  // Alterar / Definir Senha dentro da aba Conta & Link
-  const changePasswordForm = document.getElementById('changePasswordForm');
-  if (changePasswordForm) {
-    changePasswordForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const newPwd = document.getElementById('newAccountPassword').value;
-      const confirmPwd = document.getElementById('confirmAccountPassword').value;
-      const btn = document.getElementById('btnSaveNewPassword');
-
-      if (newPwd !== confirmPwd) {
-        showToast('As senhas não conferem.', 'error');
-        return;
-      }
-
-      try {
-        if (btn) btn.disabled = true;
-        await AuthDB.updatePassword(newPwd);
-        changePasswordForm.reset();
-        showToast('Senha atualizada com sucesso!');
-      } catch (err) {
-        showToast(translateAuthError(err), 'error');
-      } finally {
-        if (btn) btn.disabled = false;
-      }
     });
   }
 
@@ -1537,21 +1339,6 @@ function isUuid(str) {
   return typeof str === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
 }
 
-function openPasswordResetModal() {
-  const modal = document.getElementById('passwordResetModal');
-  if (!modal) return;
-  modal.classList.add('open');
-  modal.setAttribute('aria-hidden', 'false');
-  refreshLucideIcons();
-}
-
-function closePasswordResetModal() {
-  const modal = document.getElementById('passwordResetModal');
-  if (!modal) return;
-  modal.classList.remove('open');
-  modal.setAttribute('aria-hidden', 'true');
-}
-
 /**
  * Sanitiza URLs de navegação — permite apenas http, https, mailto e tel (bloqueia javascript:, data:, etc.)
  */
@@ -2305,7 +2092,7 @@ function renderAemeathStickerPicker() {
     btn.className = 'sticker-pick-btn';
     btn.dataset.stickerPath = sticker.path;
     btn.title = `Aemeath: ${sticker.label}`;
-    btn.innerHTML = `<img src="${escapeHtml(sticker.path)}" alt="${escapeHtml(sticker.label)}" loading="lazy">`;
+    btn.innerHTML = `<img src="${escapeHtml(sticker.path)}" alt="${escapeHtml(sticker.label)}" loading="lazy" decoding="async">`;
 
     btn.addEventListener('click', () => {
       const iconInput = document.getElementById('linkInputIcon');
@@ -2319,6 +2106,146 @@ function renderAemeathStickerPicker() {
 
     container.appendChild(btn);
   });
+}
+
+/**
+ * CATÁLOGO VISUAL DE BADGES / MASCOTES COM EMOTES ANIMADOS DA AEMEATH
+ */
+const MASCOT_BADGE_GROUPS = [
+  {
+    group: '✦ Emotes Aemeath (GIF)',
+    items: [
+      { value: 'gif:happy Online', gif: '/Aemeath/happy.gif', label: 'Online', hint: 'Disponível' },
+      { value: 'gif:festive Em Live', gif: '/Aemeath/festive.gif', label: 'Em Live', hint: 'Transmitindo' },
+      { value: 'gif:keyboard No PC', gif: '/Aemeath/keyboard.gif', label: 'No PC', hint: 'Criando' },
+      { value: 'gif:score Jogando', gif: '/Aemeath/score.gif', label: 'Jogando', hint: 'Em partida' },
+      { value: 'gif:discord No Discord', gif: '/Aemeath/discord.gif', label: 'No Discord', hint: 'Em call' },
+      { value: 'gif:love2 Com Carinho', gif: '/Aemeath/love2.gif', label: 'Com Carinho', hint: 'Vibe fofa' },
+      { value: 'gif:notification Novidades', gif: '/Aemeath/notification.gif', label: 'Novidades', hint: 'Fique ligado' },
+      { value: 'gif:cake Comemorando', gif: '/Aemeath/cake.gif', label: 'Comemorando', hint: 'Dia especial' },
+      { value: 'gif:money Apoie!', gif: '/Aemeath/money.gif', label: 'Apoie!', hint: 'Pix / Loja' },
+      { value: 'gif:exhausted Sem Bateria', gif: '/Aemeath/exhausted.gif', label: 'Sem Bateria', hint: 'Cansado' },
+      { value: 'gif:angry Modo Fúria', gif: '/Aemeath/angry.gif', label: 'Modo Fúria', hint: 'Tryhard' },
+      { value: 'gif:dead AFK', gif: '/Aemeath/dead.gif', label: 'AFK', hint: 'Ausente' }
+    ]
+  },
+  {
+    group: 'Emojis Clássicos',
+    items: [
+      { value: '🌸 Online', emoji: '🌸', label: 'Online', hint: 'Clássico' },
+      { value: '🎮 Em Live', emoji: '🎮', label: 'Em Live', hint: 'Streaming' },
+      { value: '✦ Cyber', emoji: '✦', label: 'Cyber', hint: 'Estrela' },
+      { value: '⚡ Criando', emoji: '⚡', label: 'Criando', hint: 'Foco' },
+      { value: '💤 AFK', emoji: '💤', label: 'AFK', hint: 'Dormindo' }
+    ]
+  },
+  {
+    group: 'Visibilidade',
+    items: [
+      { value: 'none', emoji: '🚫', label: 'Ocultar Badge', hint: 'Sem status' }
+    ]
+  }
+];
+
+function closeMascotBadgeDropdown() {
+  const picker = document.getElementById('mascotBadgePicker');
+  const trigger = document.getElementById('mascotBadgeTrigger');
+  if (picker) picker.classList.remove('open');
+  if (trigger) trigger.setAttribute('aria-expanded', 'false');
+}
+
+function buildMascotPreviewMarkup(rawValue) {
+  const val = rawValue || 'gif:happy Online';
+  if (val === 'none') {
+    return '<span class="mascot-option-emoji">🚫</span><span>Ocultar Badge</span>';
+  }
+  const parts = val.split(' ');
+  const firstToken = parts[0] || '🌸';
+  const labelText = parts.slice(1).join(' ') || 'Online';
+
+  if (firstToken.startsWith('gif:')) {
+    const gifKey = firstToken.slice(4).replace(/[^a-z0-9_-]/gi, '');
+    const safeGif = `/Aemeath/${gifKey}.gif`;
+    return `<img src="${escapeHtml(safeGif)}" alt="" class="mascot-option-gif"><span>${escapeHtml(labelText)}</span>`;
+  }
+  return `<span class="mascot-option-emoji">${escapeHtml(firstToken)}</span><span>${escapeHtml(labelText)}</span>`;
+}
+
+function setMascotBadgeSelection(value, shouldPersist = false) {
+  const normalized = value || 'gif:happy Online';
+  const hiddenInput = document.getElementById('selectMascotStatus');
+  const currentEl = document.getElementById('mascotPickerCurrent');
+  if (hiddenInput) hiddenInput.value = normalized;
+  if (currentEl) currentEl.innerHTML = buildMascotPreviewMarkup(normalized);
+
+  document.querySelectorAll('.mascot-picker-option').forEach(opt => {
+    const isSelected = opt.dataset.badgeValue === normalized;
+    opt.classList.toggle('active', isSelected);
+    opt.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+  });
+
+  if (shouldPersist) {
+    appState.profile.mascotStatus = normalized;
+    renderPublicView();
+    syncProfileSettings(false);
+  }
+}
+
+function renderMascotBadgePicker() {
+  const picker = document.getElementById('mascotBadgePicker');
+  const trigger = document.getElementById('mascotBadgeTrigger');
+  const menu = document.getElementById('mascotBadgeMenu');
+  if (!picker || !trigger || !menu) return;
+
+  menu.innerHTML = '';
+
+  MASCOT_BADGE_GROUPS.forEach(section => {
+    const groupHeader = document.createElement('div');
+    groupHeader.className = 'mascot-picker-group-label';
+    groupHeader.textContent = section.group;
+    menu.appendChild(groupHeader);
+
+    section.items.forEach(item => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mascot-picker-option';
+      btn.setAttribute('role', 'option');
+      btn.dataset.badgeValue = item.value;
+
+      const mediaHtml = item.gif
+        ? `<img src="${escapeHtml(item.gif)}" alt="" class="mascot-option-gif" loading="lazy" decoding="async">`
+        : `<span class="mascot-option-emoji">${escapeHtml(item.emoji || '✦')}</span>`;
+
+      btn.innerHTML = `
+        <span class="mascot-picker-option-left">
+          ${mediaHtml}
+          <span class="mascot-picker-option-title">${escapeHtml(item.label)}</span>
+        </span>
+        ${item.hint ? `<span class="mascot-picker-option-hint">${escapeHtml(item.hint)}</span>` : ''}
+      `;
+
+      btn.addEventListener('click', () => {
+        setMascotBadgeSelection(item.value, true);
+        closeMascotBadgeDropdown();
+      });
+
+      menu.appendChild(btn);
+    });
+  });
+
+  trigger.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isOpen = picker.classList.toggle('open');
+    trigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  });
+
+  document.addEventListener('click', (e) => {
+    if (picker.classList.contains('open') && !picker.contains(e.target)) {
+      closeMascotBadgeDropdown();
+    }
+  });
+
+  setMascotBadgeSelection(appState.profile.mascotStatus || 'gif:happy Online', false);
 }
 
 function selectPlatform(platformKey) {
@@ -2461,7 +2388,7 @@ function populateAdminFields() {
   }
   if (inputAvatarUrl) inputAvatarUrl.value = profile.avatarUrl || '';
   if (selectAvatarFrame) selectAvatarFrame.value = profile.avatarFrame || 'frame-hologram';
-  if (selectMascotStatus) selectMascotStatus.value = profile.mascotStatus || 'gif:happy Online';
+  setMascotBadgeSelection(profile.mascotStatus || 'gif:happy Online', false);
 
   const inputFeaturedMediaUrl = document.getElementById('inputFeaturedMediaUrl');
   if (inputFeaturedMediaUrl) inputFeaturedMediaUrl.value = settings.featuredMediaUrl || '';
@@ -3770,8 +3697,6 @@ function initEventHandlers() {
         closeLogoutConfirmModal();
       } else if (e.target.id === 'avatarCropModal') {
         closeAvatarCropModal();
-      } else if (e.target.id === 'passwordResetModal') {
-        closePasswordResetModal();
       }
     }
     modalMouseDownTarget = null;
@@ -3780,9 +3705,14 @@ function initEventHandlers() {
   // Tecla ESC fecha apenas o modal mais acima por vez
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      const badgeDropdown = document.getElementById('mascotBadgePicker');
+      if (badgeDropdown && badgeDropdown.classList.contains('open')) {
+        closeMascotBadgeDropdown();
+        return;
+      }
+
       const logoutModal = document.getElementById('logoutConfirmModal');
       const cropModal = document.getElementById('avatarCropModal');
-      const pwdModal = document.getElementById('passwordResetModal');
       const linkModal = document.getElementById('linkEditModal');
       const shareModal = document.getElementById('shareModal');
       const adminModal = document.getElementById('adminModal');
@@ -3791,8 +3721,6 @@ function initEventHandlers() {
         closeLogoutConfirmModal();
       } else if (cropModal && cropModal.classList.contains('open')) {
         closeAvatarCropModal();
-      } else if (pwdModal && pwdModal.classList.contains('open')) {
-        closePasswordResetModal();
       } else if (linkModal && linkModal.classList.contains('open')) {
         closeLinkEditModal();
       } else if (shareModal && shareModal.classList.contains('open')) {

@@ -37,22 +37,6 @@ const AuthDB = (() => {
   }
 
   /**
-   * Valida força mínima da senha (8+ caracteres, letra, número e caractere especial)
-   */
-  function validatePasswordStrength(password) {
-    if (!password || password.length < 8) {
-      return { valid: false, message: 'A senha precisa ter no mínimo 8 caracteres.' };
-    }
-    if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password) || !/[^a-zA-Z0-9\s]/.test(password)) {
-      return { valid: false, message: 'A senha deve conter letras, números e pelo menos 1 caractere especial (ex.: !@#$%).' };
-    }
-    if (password.length > 128) {
-      return { valid: false, message: 'A senha pode ter no máximo 128 caracteres.' };
-    }
-    return { valid: true, message: '' };
-  }
-
-  /**
    * Mapeia linha do PostgreSQL (snake_case) para o estado da UI (camelCase)
    */
   function mapDbToState(dbProfile, dbLinks = []) {
@@ -131,42 +115,7 @@ const AuthDB = (() => {
     };
   }
 
-  /* ======================== AUTENTICAÇÃO ======================== */
-
-  async function signUpWithEmail(email, password, rawUsername) {
-    const client = getSupabaseClient();
-    if (!client) throw new Error('Supabase não configurado.');
-
-    const availability = await checkUsernameAvailable(rawUsername);
-    if (!availability.available) {
-      throw new Error(availability.message || 'Nome de usuário indisponível.');
-    }
-
-    const { data, error } = await client.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        data: { username: availability.clean },
-        emailRedirectTo: `${window.location.origin}/`
-      }
-    });
-
-    if (error) throw error;
-    return data;
-  }
-
-  async function signInWithEmail(email, password) {
-    const client = getSupabaseClient();
-    if (!client) throw new Error('Supabase não configurado.');
-
-    const { data, error } = await client.auth.signInWithPassword({
-      email: email.trim(),
-      password
-    });
-
-    if (error) throw error;
-    return data;
-  }
+  /* ======================== AUTENTICAÇÃO (OAUTH GOOGLE & DISCORD) ======================== */
 
   async function signInWithOAuth(provider) {
     const client = getSupabaseClient();
@@ -178,31 +127,6 @@ const AuthDB = (() => {
       options: { redirectTo }
     });
 
-    if (error) throw error;
-    return data;
-  }
-
-  async function sendPasswordReset(email) {
-    const client = getSupabaseClient();
-    if (!client) throw new Error('Supabase não configurado.');
-
-    const { error } = await client.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/?recovery=1`
-    });
-    if (error) throw error;
-  }
-
-  /**
-   * Atualiza ou define a senha do usuário atual (usado no Reset de Senha e na aba Conta)
-   */
-  async function updatePassword(newPassword) {
-    const client = getSupabaseClient();
-    if (!client) throw new Error('Supabase não configurado.');
-
-    const check = validatePasswordStrength(newPassword);
-    if (!check.valid) throw new Error(check.message);
-
-    const { data, error } = await client.auth.updateUser({ password: newPassword });
     if (error) throw error;
     return data;
   }
@@ -653,13 +577,8 @@ const AuthDB = (() => {
   return {
     sanitizeUsername,
     validateUsername,
-    validatePasswordStrength,
     checkUsernameAvailable,
-    signUpWithEmail,
-    signInWithEmail,
     signInWithOAuth,
-    sendPasswordReset,
-    updatePassword,
     deleteOwnAccount,
     signOut,
     getSession,
