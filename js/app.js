@@ -1769,13 +1769,56 @@ async function handleMediaFileUpload(file, folder) {
 }
 
 /* ========================================================
-   RECORTE & ZOOM DE AVATAR (CANVAS NATIVO)
+   RECORTE & ZOOM UNIVERSAL DE IMAGENS (AVATAR, ÍCONE DE LINK E WALLPAPER)
    ======================================================== */
-const AVATAR_CROP_STAGE_SIZE = 280;
-const AVATAR_CROP_PREVIEW_SIZE = 560;
-const AVATAR_CROP_EXPORT_SIZE = 512;
+const IMAGE_CROP_CONFIGS = {
+  avatar: {
+    title: 'Enquadrar Foto de Perfil',
+    subtitle: 'Arraste a imagem e ajuste o zoom para escolher o corte ideal',
+    stageW: 280,
+    stageH: 280,
+    previewW: 560,
+    previewH: 560,
+    exportW: 512,
+    exportH: 512,
+    maskMode: 'circle',
+    filePrefix: 'avatar'
+  },
+  icon: {
+    title: 'Enquadrar Ícone do Link',
+    subtitle: 'Centralize a imagem para ficar perfeita no card ou carrossel 3D',
+    stageW: 280,
+    stageH: 280,
+    previewW: 560,
+    previewH: 560,
+    exportW: 512,
+    exportH: 512,
+    maskMode: 'rounded',
+    filePrefix: 'icon'
+  },
+  wallpaper: {
+    title: 'Enquadrar Wallpaper',
+    subtitle: 'Arraste e dê zoom para definir o recorte do plano de fundo (16:9)',
+    stageW: 384,
+    stageH: 216,
+    previewW: 768,
+    previewH: 432,
+    exportW: 1920,
+    exportH: 1080,
+    maskMode: 'rect',
+    filePrefix: 'wallpaper'
+  }
+};
 
 const avatarCropState = {
+  mode: 'avatar',
+  stageW: 280,
+  stageH: 280,
+  previewW: 560,
+  previewH: 560,
+  exportW: 512,
+  exportH: 512,
+  filePrefix: 'avatar',
   img: null,
   mimeType: 'image/webp',
   fileName: 'avatar.webp',
@@ -1805,6 +1848,23 @@ async function uploadAndSaveAvatar(file, successMessage = 'Avatar salvo com suce
   showToast(successMessage);
 }
 
+async function uploadAndApplyLinkIcon(file, successMessage = 'Ícone carregado!') {
+  const linkInputIcon = document.getElementById('linkInputIcon');
+  const uploadedUrl = await handleMediaFileUpload(file, 'icons');
+  hasPendingLinkIconUpload = true;
+  if (linkInputIcon) linkInputIcon.value = uploadedUrl;
+  updateLinkIconMiniPreview(uploadedUrl);
+  document.querySelectorAll('.platform-btn-pick').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.sticker-pick-btn').forEach(s => s.classList.remove('active'));
+  showToast(successMessage);
+}
+
+async function uploadAndSaveWallpaper(file, successMessage = 'Wallpaper aplicado!') {
+  const uploadedUrl = await handleMediaFileUpload(file, 'wallpapers');
+  applyWallpaper(uploadedUrl, appState.settings.wallpaperBlur, appState.settings.wallpaperOverlay, true);
+  showToast(successMessage);
+}
+
 function syncUnusedLinkIcons() {
   if (!currentSession || !isSupabaseConfigured()) return;
   const activeIconUrls = (appState.links || []).map(l => l.icon).filter(Boolean);
@@ -1812,11 +1872,13 @@ function syncUnusedLinkIcons() {
 }
 
 function getAvatarCropStageMetrics(img, zoom) {
-  const baseScale = Math.max(AVATAR_CROP_STAGE_SIZE / img.naturalWidth, AVATAR_CROP_STAGE_SIZE / img.naturalHeight);
+  const sw = avatarCropState.stageW;
+  const sh = avatarCropState.stageH;
+  const baseScale = Math.max(sw / img.naturalWidth, sh / img.naturalHeight);
   const drawW = img.naturalWidth * baseScale * zoom;
   const drawH = img.naturalHeight * baseScale * zoom;
-  const maxX = Math.max(0, (drawW - AVATAR_CROP_STAGE_SIZE) / 2);
-  const maxY = Math.max(0, (drawH - AVATAR_CROP_STAGE_SIZE) / 2);
+  const maxX = Math.max(0, (drawW - sw) / 2);
+  const maxY = Math.max(0, (drawH - sh) / 2);
   return { drawW, drawH, maxX, maxY };
 }
 
@@ -1827,16 +1889,17 @@ function clampAvatarCropOffsets() {
   avatarCropState.offsetY = Math.max(-maxY, Math.min(maxY, avatarCropState.offsetY));
 }
 
-function renderCropToCanvas(ctx, canvasSize) {
+function renderCropToCanvas(ctx, targetW, targetH) {
   if (!ctx || !avatarCropState.img) return;
   const { drawW, drawH } = getAvatarCropStageMetrics(avatarCropState.img, avatarCropState.zoom);
-  const ratio = canvasSize / AVATAR_CROP_STAGE_SIZE;
-  const w = drawW * ratio;
-  const h = drawH * ratio;
-  const x = (canvasSize - w) / 2 + avatarCropState.offsetX * ratio;
-  const y = (canvasSize - h) / 2 + avatarCropState.offsetY * ratio;
+  const ratioX = targetW / avatarCropState.stageW;
+  const ratioY = targetH / avatarCropState.stageH;
+  const w = drawW * ratioX;
+  const h = drawH * ratioY;
+  const x = (targetW - w) / 2 + avatarCropState.offsetX * ratioX;
+  const y = (targetH - h) / 2 + avatarCropState.offsetY * ratioY;
 
-  ctx.clearRect(0, 0, canvasSize, canvasSize);
+  ctx.clearRect(0, 0, targetW, targetH);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(avatarCropState.img, x, y, w, h);
@@ -1850,7 +1913,7 @@ function drawAvatarCropPreview() {
 
   clampAvatarCropOffsets();
   const ctx = canvas.getContext('2d');
-  renderCropToCanvas(ctx, AVATAR_CROP_PREVIEW_SIZE);
+  renderCropToCanvas(ctx, avatarCropState.previewW, avatarCropState.previewH);
 
   if (slider) slider.value = avatarCropState.zoom.toFixed(2);
   if (label) label.textContent = `${Math.round(avatarCropState.zoom * 100)}%`;
@@ -1867,15 +1930,50 @@ function setAvatarCropZoom(nextZoom) {
   drawAvatarCropPreview();
 }
 
-function showAvatarCropModal(img, mimeType, fileName) {
+function showImageCropModal(img, mimeType, fileName, mode = 'avatar') {
   const modal = document.getElementById('avatarCropModal');
+  const stage = document.getElementById('avatarCropStage');
+  const canvas = document.getElementById('avatarCropCanvas');
+  const mask = document.getElementById('avatarCropMask');
+  const titleEl = document.getElementById('avatarCropTitle');
+  const subtitleEl = document.getElementById('avatarCropSubtitle');
   if (!modal) return;
+
+  const cfg = IMAGE_CROP_CONFIGS[mode] || IMAGE_CROP_CONFIGS.avatar;
+  avatarCropState.mode = mode;
+  avatarCropState.stageW = cfg.stageW;
+  avatarCropState.stageH = cfg.stageH;
+  avatarCropState.previewW = cfg.previewW;
+  avatarCropState.previewH = cfg.previewH;
+  avatarCropState.exportW = cfg.exportW;
+  avatarCropState.exportH = cfg.exportH;
+  avatarCropState.filePrefix = cfg.filePrefix;
+
   avatarCropState.img = img;
   avatarCropState.mimeType = mimeType === 'image/png' ? 'image/png' : 'image/webp';
-  avatarCropState.fileName = fileName || (avatarCropState.mimeType === 'image/png' ? 'avatar.png' : 'avatar.webp');
+  avatarCropState.fileName = fileName || `${cfg.filePrefix}-cropped.${avatarCropState.mimeType === 'image/png' ? 'png' : 'webp'}`;
   avatarCropState.zoom = 1;
   avatarCropState.offsetX = 0;
   avatarCropState.offsetY = 0;
+
+  if (titleEl) titleEl.textContent = cfg.title;
+  if (subtitleEl) subtitleEl.textContent = cfg.subtitle;
+  if (stage) {
+    stage.classList.toggle('crop-mode-wallpaper', mode === 'wallpaper');
+  }
+  if (canvas) {
+    canvas.width = cfg.previewW;
+    canvas.height = cfg.previewH;
+  }
+  if (mask) {
+    let effectiveMask = cfg.maskMode;
+    if (mode === 'icon' && document.getElementById('linkInputDisplayMode')?.value === 'carousel') {
+      effectiveMask = 'circle';
+    }
+    mask.className = 'avatar-crop-circle-mask';
+    if (effectiveMask === 'rounded') mask.classList.add('mask-rounded');
+    if (effectiveMask === 'rect') mask.classList.add('mask-rect');
+  }
 
   modal.classList.add('open');
   modal.setAttribute('aria-hidden', 'false');
@@ -1897,17 +1995,18 @@ function closeAvatarCropModal() {
   avatarCropState.isDragging = false;
 }
 
-function openAvatarCropModalFromFile(file) {
+function openImageCropModalFromFile(file, mode = 'avatar') {
   if (avatarCropState.objectUrl) {
     URL.revokeObjectURL(avatarCropState.objectUrl);
     avatarCropState.objectUrl = null;
   }
+  const cfg = IMAGE_CROP_CONFIGS[mode] || IMAGE_CROP_CONFIGS.avatar;
   const url = URL.createObjectURL(file);
   avatarCropState.objectUrl = url;
   const img = new Image();
   img.onload = () => {
     const ext = file.type === 'image/png' ? 'png' : 'webp';
-    showAvatarCropModal(img, file.type, `avatar-cropped.${ext}`);
+    showImageCropModal(img, file.type, `${cfg.filePrefix}-cropped.${ext}`, mode);
   };
   img.onerror = () => {
     closeAvatarCropModal();
@@ -1916,20 +2015,26 @@ function openAvatarCropModalFromFile(file) {
   img.src = url;
 }
 
-function openAvatarCropModalFromUrl(rawUrl) {
+function openImageCropModalFromUrl(rawUrl, mode = 'avatar') {
   const safeUrl = sanitizeImageUrl(rawUrl);
   if (!safeUrl) {
-    showToast('Escolha ou informe uma imagem de perfil primeiro.', 'error');
+    const msgMap = {
+      avatar: 'Escolha ou informe uma imagem de perfil primeiro.',
+      icon: 'Informe ou envie uma imagem de ícone primeiro.',
+      wallpaper: 'Escolha ou informe um wallpaper primeiro.'
+    };
+    showToast(msgMap[mode] || 'Escolha ou informe uma imagem primeiro.', 'error');
     return;
   }
   if (/\.gif(\?|$)/i.test(safeUrl) || /^data:image\/gif/i.test(safeUrl)) {
     showToast('GIFs animados mantêm a animação original sem recorte.', 'error');
     return;
   }
+  const cfg = IMAGE_CROP_CONFIGS[mode] || IMAGE_CROP_CONFIGS.avatar;
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.onload = () => {
-    showAvatarCropModal(img, 'image/webp', 'avatar-cropped.webp');
+    showImageCropModal(img, 'image/webp', `${cfg.filePrefix}-cropped.webp`, mode);
   };
   img.onerror = () => {
     showToast('Essa URL externa bloqueia recorte direto. Envie o arquivo do computador para recortar!', 'error');
@@ -1944,10 +2049,10 @@ function exportCroppedAvatarFile() {
       return;
     }
     const offscreen = document.createElement('canvas');
-    offscreen.width = AVATAR_CROP_EXPORT_SIZE;
-    offscreen.height = AVATAR_CROP_EXPORT_SIZE;
+    offscreen.width = avatarCropState.exportW;
+    offscreen.height = avatarCropState.exportH;
     const ctx = offscreen.getContext('2d');
-    renderCropToCanvas(ctx, AVATAR_CROP_EXPORT_SIZE);
+    renderCropToCanvas(ctx, avatarCropState.exportW, avatarCropState.exportH);
 
     const mime = avatarCropState.mimeType;
     const quality = mime === 'image/png' ? undefined : 0.92;
@@ -1960,7 +2065,7 @@ function exportCroppedAvatarFile() {
         }
         const finalMime = blob.type || mime;
         const ext = finalMime === 'image/png' ? 'png' : finalMime === 'image/jpeg' ? 'jpg' : 'webp';
-        resolve(new File([blob], `avatar-cropped.${ext}`, { type: finalMime }));
+        resolve(new File([blob], `${avatarCropState.filePrefix}-cropped.${ext}`, { type: finalMime }));
       }, mime, quality);
     } catch (err) {
       reject(new Error('Não foi possível recortar esta imagem externa. Envie o arquivo pelo botão de upload.'));
@@ -1993,9 +2098,10 @@ function initAvatarCropHandlers() {
     stage.addEventListener('pointermove', (e) => {
       if (!avatarCropState.isDragging || !avatarCropState.img) return;
       const rect = stage.getBoundingClientRect();
-      const scaleToStage = rect.width > 0 ? AVATAR_CROP_STAGE_SIZE / rect.width : 1;
-      const dx = (e.clientX - avatarCropState.dragStartX) * scaleToStage;
-      const dy = (e.clientY - avatarCropState.dragStartY) * scaleToStage;
+      const scaleX = rect.width > 0 ? avatarCropState.stageW / rect.width : 1;
+      const scaleY = rect.height > 0 ? avatarCropState.stageH / rect.height : 1;
+      const dx = (e.clientX - avatarCropState.dragStartX) * scaleX;
+      const dy = (e.clientY - avatarCropState.dragStartY) * scaleY;
       avatarCropState.offsetX = avatarCropState.dragOriginX + dx;
       avatarCropState.offsetY = avatarCropState.dragOriginY + dy;
       drawAvatarCropPreview();
@@ -2045,10 +2151,16 @@ function initAvatarCropHandlers() {
       try {
         btnApply.disabled = true;
         const croppedFile = await exportCroppedAvatarFile();
-        await uploadAndSaveAvatar(croppedFile, 'Foto de perfil recortada e salva!');
+        if (avatarCropState.mode === 'icon') {
+          await uploadAndApplyLinkIcon(croppedFile, 'Ícone recortado e aplicado!');
+        } else if (avatarCropState.mode === 'wallpaper') {
+          await uploadAndSaveWallpaper(croppedFile, 'Wallpaper recortado e aplicado!');
+        } else {
+          await uploadAndSaveAvatar(croppedFile, 'Foto de perfil recortada e salva!');
+        }
         closeAvatarCropModal();
       } catch (err) {
-        showToast(err.message || 'Erro ao salvar recorte da foto.', 'error');
+        showToast(err.message || 'Erro ao salvar recorte da imagem.', 'error');
       } finally {
         btnApply.disabled = false;
       }
@@ -3234,24 +3346,30 @@ function initEventHandlers() {
     });
   }
 
-  // Upload de Imagem ou GIF como ícone de link (Storage CDN ou Base64 local)
+  // Upload de Imagem ou GIF como ícone de link (abre recorte para imagens estáticas; GIF vai direto)
   const linkInputIconFile = document.getElementById('linkInputIconFile');
   if (linkInputIconFile) {
     linkInputIconFile.addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
       try {
-        const uploadedUrl = await handleMediaFileUpload(file, 'icons');
-        hasPendingLinkIconUpload = true;
-        if (linkInputIcon) linkInputIcon.value = uploadedUrl;
-        updateLinkIconMiniPreview(uploadedUrl);
-        document.querySelectorAll('.platform-btn-pick').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.sticker-pick-btn').forEach(s => s.classList.remove('active'));
-        showToast('Ícone / GIF carregado!');
+        if (file.type === 'image/gif') {
+          await uploadAndApplyLinkIcon(file, 'GIF animado carregado como ícone!');
+        } else {
+          openImageCropModalFromFile(file, 'icon');
+        }
       } catch (err) {
         showToast(err.message || 'Erro ao enviar ícone.', 'error');
       }
       e.target.value = '';
+    });
+  }
+
+  const btnCropExistingLinkIcon = document.getElementById('btnCropExistingLinkIcon');
+  if (btnCropExistingLinkIcon) {
+    btnCropExistingLinkIcon.addEventListener('click', () => {
+      const currentIconUrl = linkInputIcon ? linkInputIcon.value.trim() : '';
+      openImageCropModalFromUrl(currentIconUrl, 'icon');
     });
   }
 
@@ -3457,7 +3575,7 @@ function initEventHandlers() {
         if (file.type === 'image/gif') {
           await uploadAndSaveAvatar(file, 'GIF animado salvo com sucesso!');
         } else {
-          openAvatarCropModalFromFile(file);
+          openImageCropModalFromFile(file, 'avatar');
         }
       } catch (err) {
         showToast(err.message || 'Erro ao enviar avatar.', 'error');
@@ -3470,7 +3588,7 @@ function initEventHandlers() {
   if (btnCropExistingAvatar) {
     btnCropExistingAvatar.addEventListener('click', () => {
       const currentUrl = (inputAvatarUrl && inputAvatarUrl.value.trim()) || appState.profile.avatarUrl;
-      openAvatarCropModalFromUrl(currentUrl);
+      openImageCropModalFromUrl(currentUrl, 'avatar');
     });
   }
 
@@ -3602,13 +3720,23 @@ function initEventHandlers() {
       const file = e.target.files[0];
       if (!file) return;
       try {
-        const uploadedUrl = await handleMediaFileUpload(file, 'wallpapers');
-        applyWallpaper(uploadedUrl, appState.settings.wallpaperBlur, appState.settings.wallpaperOverlay, true);
-        showToast('Wallpaper (Imagem/GIF) aplicado!');
+        if (file.type === 'image/gif') {
+          await uploadAndSaveWallpaper(file, 'Wallpaper GIF aplicado!');
+        } else {
+          openImageCropModalFromFile(file, 'wallpaper');
+        }
       } catch (err) {
         showToast(err.message || 'Erro ao enviar wallpaper.', 'error');
       }
       e.target.value = '';
+    });
+  }
+
+  const btnCropExistingWallpaper = document.getElementById('btnCropExistingWallpaper');
+  if (btnCropExistingWallpaper) {
+    btnCropExistingWallpaper.addEventListener('click', () => {
+      const currentWp = (inputWallpaperUrl && inputWallpaperUrl.value.trim()) || appState.settings.wallpaper;
+      openImageCropModalFromUrl(currentWp, 'wallpaper');
     });
   }
 

@@ -33,7 +33,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=29">
+  <link rel="stylesheet" href="/css/style.css?v=30">
 </head>
 <body class="font-style-cyber">
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
@@ -592,6 +592,9 @@
               </div>
 
               <div class="wallpaper-actions">
+                <button type="button" id="btnCropExistingWallpaper" class="btn btn-secondary btn-sm" title="Recortar ou enquadrar o wallpaper atual">
+                  <i data-lucide="crop"></i> Recortar Wallpaper
+                </button>
                 <button type="button" id="btnResetWallpaper" class="btn btn-secondary btn-sm">
                   <i data-lucide="rotate-ccw"></i> Restaurar Fundo do Tema
                 </button>
@@ -843,6 +846,9 @@
               <span>GIF/Img</span>
               <input type="file" id="linkInputIconFile" accept="image/gif,image/png,image/jpeg,image/webp" style="display: none;">
             </label>
+            <button type="button" id="btnCropExistingLinkIcon" class="btn btn-secondary btn-sm" title="Recortar imagem atual do ícone" aria-label="Recortar imagem do ícone">
+              <i data-lucide="crop"></i>
+            </button>
           </div>
           <div class="emoji-presets" style="margin-top: 6px;">
             <button type="button" class="preset-emoji" data-emoji="⭐">⭐</button>
@@ -978,16 +984,16 @@
   </div>
 
   <!-- ============================================== -->
-  <!-- MODAL: RECORTAR & ENQUADRAR FOTO DE PERFIL     -->
+  <!-- MODAL: RECORTAR & ENQUADRAR IMAGEM (AVATAR, LINK, WALLPAPER) -->
   <!-- ============================================== -->
-  <div id="avatarCropModal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-labelledby="avatarCropTitle">
+  <div id="avatarCropModal" class="modal-backdrop crop-modal-backdrop" aria-hidden="true" role="dialog" aria-labelledby="avatarCropTitle">
     <div class="modal-dialog modal-dialog-sm">
       <div class="modal-header">
         <div class="modal-title-wrap">
           <div class="modal-title-icon"><i data-lucide="crop"></i></div>
           <div>
-            <h3 id="avatarCropTitle">Enquadrar Foto de Perfil</h3>
-            <p class="modal-subtitle">Arraste a imagem e ajuste o zoom para escolher o corte ideal</p>
+            <h3 id="avatarCropTitle">Enquadrar Imagem</h3>
+            <p id="avatarCropSubtitle" class="modal-subtitle">Arraste a imagem e ajuste o zoom para escolher o corte ideal</p>
           </div>
         </div>
         <button class="modal-close-btn" id="closeAvatarCropBtn" aria-label="Fechar">
@@ -996,9 +1002,9 @@
       </div>
 
       <div class="modal-body avatar-crop-body">
-        <div class="avatar-crop-stage" id="avatarCropStage" title="Arraste para mover a foto">
+        <div class="avatar-crop-stage" id="avatarCropStage" title="Arraste para mover a imagem">
           <canvas id="avatarCropCanvas" width="560" height="560"></canvas>
-          <div class="avatar-crop-circle-mask" aria-hidden="true"></div>
+          <div id="avatarCropMask" class="avatar-crop-circle-mask" aria-hidden="true"></div>
         </div>
 
         <p class="helper-text avatar-crop-hint">Arraste para posicionar • Role o mouse ou use o controle para dar zoom</p>
@@ -1036,6 +1042,6 @@
   <script src="/js/platform-icons.js?v=27"></script>
   <script src="/js/supabase-config.js?v=23"></script>
   <script src="/js/auth-db.js?v=25"></script>
-  <script src="/js/app.js?v=29"></script>
+  <script src="/js/app.js?v=30"></script>
 </body>
 </html>
