@@ -3257,6 +3257,25 @@ function showToast(message, type = 'success') {
 function initEventHandlers() {
   initAvatarCropHandlers();
 
+  // Fallback de erro de imagem fora do HTML inline (compatível com CSP estrito sem unsafe-inline em scripts)
+  const profileAvatarEl = document.getElementById('profileAvatar');
+  if (profileAvatarEl) {
+    profileAvatarEl.addEventListener('error', () => {
+      profileAvatarEl.style.display = 'none';
+      const fallback = document.getElementById('avatarFallback');
+      if (fallback) fallback.style.display = 'flex';
+    });
+  }
+
+  const avatarPreviewImgEl = document.getElementById('avatarPreviewImg');
+  if (avatarPreviewImgEl) {
+    avatarPreviewImgEl.addEventListener('error', () => {
+      avatarPreviewImgEl.style.display = 'none';
+      const fallback = document.getElementById('avatarPreviewFallback');
+      if (fallback) fallback.style.display = 'flex';
+    });
+  }
+
   const sharePageBtn = document.getElementById('sharePageBtn');
   if (sharePageBtn) sharePageBtn.addEventListener('click', openShareModal);
 
