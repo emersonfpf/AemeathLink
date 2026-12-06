@@ -2217,11 +2217,11 @@ function renderMascotBadgePicker() {
         : `<span class="mascot-option-emoji">${escapeHtml(item.emoji || '✦')}</span>`;
 
       btn.innerHTML = `
-        <span class="mascot-picker-option-left">
-          ${mediaHtml}
+        ${mediaHtml}
+        <span class="mascot-picker-option-text">
           <span class="mascot-picker-option-title">${escapeHtml(item.label)}</span>
+          ${item.hint ? `<span class="mascot-picker-option-hint">${escapeHtml(item.hint)}</span>` : ''}
         </span>
-        ${item.hint ? `<span class="mascot-picker-option-hint">${escapeHtml(item.hint)}</span>` : ''}
       `;
 
       btn.addEventListener('click', () => {
