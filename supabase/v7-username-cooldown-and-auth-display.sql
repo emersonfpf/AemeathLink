@@ -1,15 +1,15 @@
 -- ============================================================================
 -- AEMEATH LINK — UPGRADE V7:
---   1. Período de espera (14 dias) para alteração de @username em public.profiles
+--   1. Período de espera (7 dias) para alteração de @username em public.profiles
 --   2. Sincronização automática do @username em Authentication -> Users (display_name)
 --   3. View privada admin.authenticated_users com @handle, link do perfil e contagem de links
 -- ============================================================================
 
--- 1. Coluna de controle do período de alteração do @username (14 dias)
+-- 1. Coluna de controle do período de alteração do @username (7 dias)
 alter table public.profiles
   add column if not exists username_changed_at timestamptz null;
 
--- 2. Trigger à prova de burla no banco: exige 14 dias entre alterações de @username
+-- 2. Trigger à prova de burla no banco: exige 7 dias entre alterações de @username
 create or replace function public.enforce_username_change_cooldown()
 returns trigger
 language plpgsql
@@ -20,9 +20,9 @@ declare
 begin
   if new.username is distinct from old.username then
     if old.username_changed_at is not null
-       and old.username_changed_at + interval '14 days' > now() then
-      unlock_at := old.username_changed_at + interval '14 days';
-      raise exception 'Você só pode alterar seu @usuário a cada 14 dias. Próxima alteração liberada em %.',
+       and old.username_changed_at + interval '7 days' > now() then
+      unlock_at := old.username_changed_at + interval '7 days';
+      raise exception 'Você só pode alterar seu @usuário a cada 7 dias. Próxima alteração liberada em %.',
         to_char(unlock_at at time zone 'America/Sao_Paulo', 'DD/MM/YYYY "às" HH24:MI');
     end if;
     new.username_changed_at := now();

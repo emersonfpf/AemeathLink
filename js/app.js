@@ -7,7 +7,7 @@
 
 const STORAGE_KEY = 'aemeath_link_data_v1';
 const PROFILES_STORAGE_KEY = 'aemeath_link_profiles_v1';
-const USERNAME_COOLDOWN_DAYS = 14;
+const USERNAME_COOLDOWN_DAYS = 7;
 const USERNAME_COOLDOWN_MS = USERNAME_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
 
 // Estado inicial limpo
