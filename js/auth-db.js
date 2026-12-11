@@ -45,6 +45,7 @@ const AuthDB = (() => {
         id: dbProfile.id,
         name: dbProfile.name || '',
         handle: dbProfile.username || '',
+        usernameChangedAt: dbProfile.username_changed_at || null,
         bio: dbProfile.bio || '',
         avatarUrl: dbProfile.avatar_url || '',
         avatarFrame: dbProfile.avatar_frame || 'frame-hologram',
@@ -304,10 +305,12 @@ const AuthDB = (() => {
       payload.username = cleanHandle;
     }
 
-    const { error } = await client
+    const { data, error } = await client
       .from('profiles')
       .update(payload)
-      .eq('id', userId);
+      .eq('id', userId)
+      .select('username, username_changed_at')
+      .maybeSingle();
 
     if (error) {
       if (error.code === '23505') {
@@ -315,7 +318,11 @@ const AuthDB = (() => {
       }
       throw error;
     }
-    return { ok: true };
+    return {
+      ok: true,
+      username: data?.username || cleanHandle,
+      usernameChangedAt: data?.username_changed_at || null
+    };
   }
 
   function isMissingDisplayModeColumnError(error) {

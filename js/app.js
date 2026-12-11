@@ -7,6 +7,8 @@
 
 const STORAGE_KEY = 'aemeath_link_data_v1';
 const PROFILES_STORAGE_KEY = 'aemeath_link_profiles_v1';
+const USERNAME_COOLDOWN_DAYS = 14;
+const USERNAME_COOLDOWN_MS = USERNAME_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
 
 // Estado inicial limpo
 const CLEAN_INITIAL_DATA = {
@@ -14,6 +16,7 @@ const CLEAN_INITIAL_DATA = {
     id: null,
     name: '',
     handle: '',
+    usernameChangedAt: null,
     bio: '',
     avatarUrl: '',
     avatarFrame: 'frame-hologram',
@@ -449,9 +452,14 @@ async function openOwnerDashboard() {
 
   if (claimedHandle && appState.profile.handle !== claimedHandle) {
     openAdminModal('tab-profile');
+    const cooldown = getUsernameCooldownStatus(appState.profile.usernameChangedAt);
     const inputHandle = document.getElementById('inputHandle');
-    if (inputHandle) inputHandle.value = claimedHandle;
-    showToast(`Personalize e salve para usar @${claimedHandle}!`);
+    if (cooldown.locked) {
+      showToast(`Seu @usuário só poderá ser alterado em ${formatFullDateTimeBr(cooldown.unlockDate)}.`, 'error');
+    } else {
+      if (inputHandle) inputHandle.value = claimedHandle;
+      showToast(`Personalize e salve para usar @${claimedHandle}!`);
+    }
     return;
   }
 
@@ -752,6 +760,72 @@ function formatShortDateTime(isoStr) {
   if (Number.isNaN(d.getTime())) return '';
   const pad = (n) => String(n).padStart(2, '0');
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatFullDateTimeBr(dateObj) {
+  if (!dateObj || Number.isNaN(dateObj.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(dateObj.getDate())}/${pad(dateObj.getMonth() + 1)}/${dateObj.getFullYear()} às ${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
+}
+
+function getUsernameCooldownStatus(usernameChangedAt) {
+  if (!usernameChangedAt) {
+    return { locked: false, remainingMs: 0, unlockDate: null, remainingText: '' };
+  }
+  const changedTs = Date.parse(usernameChangedAt);
+  if (Number.isNaN(changedTs)) {
+    return { locked: false, remainingMs: 0, unlockDate: null, remainingText: '' };
+  }
+  const unlockTs = changedTs + USERNAME_COOLDOWN_MS;
+  const remainingMs = unlockTs - Date.now();
+  if (remainingMs <= 0) {
+    return { locked: false, remainingMs: 0, unlockDate: null, remainingText: '' };
+  }
+
+  const totalHours = Math.ceil(remainingMs / (60 * 60 * 1000));
+  let remainingText = '';
+  if (totalHours >= 24) {
+    const days = Math.ceil(remainingMs / (24 * 60 * 60 * 1000));
+    remainingText = `${days} ${days === 1 ? 'dia' : 'dias'}`;
+  } else {
+    remainingText = `${totalHours} ${totalHours === 1 ? 'hora' : 'horas'}`;
+  }
+
+  return {
+    locked: true,
+    remainingMs,
+    unlockDate: new Date(unlockTs),
+    remainingText
+  };
+}
+
+function updateHandleCooldownUi() {
+  const inputHandle = document.getElementById('inputHandle');
+  const notice = document.getElementById('handleCooldownNotice');
+  const textEl = document.getElementById('handleCooldownText');
+  if (!inputHandle || !notice || !textEl) return;
+
+  const status = getUsernameCooldownStatus(appState.profile.usernameChangedAt);
+  notice.style.display = 'flex';
+  notice.classList.toggle('locked', status.locked);
+
+  const iconEl = notice.querySelector('svg, i');
+  if (iconEl) {
+    const nextIcon = document.createElement('i');
+    nextIcon.setAttribute('data-lucide', status.locked ? 'lock' : 'clock');
+    iconEl.replaceWith(nextIcon);
+  }
+
+  if (status.locked) {
+    inputHandle.disabled = true;
+    inputHandle.value = (appState.profile.handle || '').replace(/^@/, '');
+    textEl.textContent = `Você alterou seu @usuário recentemente. Próxima troca liberada em ${status.remainingText} (${formatFullDateTimeBr(status.unlockDate)}).`;
+  } else {
+    inputHandle.disabled = false;
+    textEl.textContent = `Após alterar seu @usuário, será necessário aguardar ${USERNAME_COOLDOWN_DAYS} dias para mudar novamente.`;
+  }
+
+  refreshLucideIcons();
 }
 
 function formatRelativeTime(isoStr) {
@@ -2527,6 +2601,7 @@ function populateAdminFields() {
 
   if (inputName) inputName.value = profile.name || '';
   if (inputHandle) inputHandle.value = (profile.handle || '').replace(/^@/, '');
+  updateHandleCooldownUi();
   if (inputBio) {
     inputBio.value = profile.bio || '';
     if (bioCharCount) bioCharCount.textContent = (profile.bio || '').length;
@@ -3659,15 +3734,25 @@ function initEventHandlers() {
   if (profileForm) {
     profileForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const rawHandle = document.getElementById('inputHandle').value.trim();
+      const currentHandleClean = AuthDB.sanitizeUsername(appState.profile.handle || '');
+      const cooldown = getUsernameCooldownStatus(appState.profile.usernameChangedAt);
+      const rawHandle = cooldown.locked
+        ? currentHandleClean
+        : document.getElementById('inputHandle').value.trim();
       const check = AuthDB.validateUsername(rawHandle);
+      const isChangingHandle = check.valid && check.clean !== currentHandleClean;
 
-      if (rawHandle && !check.valid) {
+      if (!cooldown.locked && rawHandle && !check.valid) {
         showToast(check.message, 'error');
         return;
       }
 
-      if (currentSession && isSupabaseConfigured() && check.valid) {
+      if (isChangingHandle && cooldown.locked) {
+        showToast(`Você só pode alterar seu @usuário a cada ${USERNAME_COOLDOWN_DAYS} dias (liberado em ${formatFullDateTimeBr(cooldown.unlockDate)}).`, 'error');
+        return;
+      }
+
+      if (isChangingHandle && currentSession && isSupabaseConfigured()) {
         const avail = await AuthDB.checkUsernameAvailable(check.clean, currentSession.user.id);
         if (!avail.available) {
           showToast(avail.message, 'error');
@@ -3675,11 +3760,12 @@ function initEventHandlers() {
         }
       }
 
+      const previousProfile = { ...appState.profile };
       const previousAvatar = appState.profile.avatarUrl;
       appState.profile = {
         ...appState.profile,
         name: document.getElementById('inputName').value.trim(),
-        handle: check.clean,
+        handle: cooldown.locked ? currentHandleClean : check.clean,
         bio: document.getElementById('inputBio').value.trim(),
         avatarUrl: document.getElementById('inputAvatarUrl').value.trim(),
         avatarFrame: document.getElementById('selectAvatarFrame').value,
@@ -3687,17 +3773,27 @@ function initEventHandlers() {
       };
 
       try {
-        saveLocalCache();
         if (currentSession && isSupabaseConfigured()) {
-          await AuthDB.saveProfileAndSettings(currentSession.user.id, appState);
+          const saved = await AuthDB.saveProfileAndSettings(currentSession.user.id, appState);
+          if (saved && saved.usernameChangedAt) {
+            appState.profile.usernameChangedAt = saved.usernameChangedAt;
+          } else if (isChangingHandle) {
+            appState.profile.usernameChangedAt = new Date().toISOString();
+          }
           if (previousAvatar !== appState.profile.avatarUrl) {
             AuthDB.cleanupUnusedMedia(currentSession.user.id, 'avatars', [appState.profile.avatarUrl]);
           }
+        } else if (isChangingHandle) {
+          appState.profile.usernameChangedAt = new Date().toISOString();
         }
+        saveLocalCache();
+        updateHandleCooldownUi();
         renderPublicView();
         updateAccountUrlDisplay();
-        showToast('Perfil salvo com sucesso!');
+        showToast(isChangingHandle ? `Perfil salvo! Seu @usuário agora é @${appState.profile.handle}.` : 'Perfil salvo com sucesso!');
       } catch (err) {
+        appState.profile = previousProfile;
+        updateHandleCooldownUi();
         showToast(err.message || 'Erro ao salvar perfil.', 'error');
       }
     });

@@ -3951,6 +3951,48 @@ button.link-card-copy {
   line-height: 1.2;
 }
 
+/* Aviso de período de espera para alteração do @usuário */
+.handle-cooldown-notice {
+  display: flex;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(6, 182, 212, 0.08);
+  border: 1px solid var(--input-border);
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  line-height: 1.45;
+  margin-top: -4px;
+}
+
+.handle-cooldown-notice svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent-color);
+  flex-shrink: 0;
+}
+
+.handle-cooldown-notice.locked {
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #fde68a;
+}
+
+.handle-cooldown-notice.locked svg {
+  color: #fbbf24;
+}
+
+[data-theme="pastel-sakura"] .handle-cooldown-notice.locked {
+  color: #92400e;
+}
+
+#inputHandle:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* --- RESPONSIVIDADE ADICIONAL --- */
 @media (max-width: 600px) {
   .page-wrapper {
