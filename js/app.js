@@ -31,7 +31,9 @@ const CLEAN_INITIAL_DATA = {
     bgEffect: 'none',
     cardOpacity: 85,
     fontStyle: 'cyber',
-    featuredMediaUrl: ''
+    featuredMediaUrl: '',
+    featuredMediaPosition: 'below',
+    featuredMediaCompact: true
   },
   links: []
 };
@@ -59,6 +61,7 @@ const carousel3dState = {
   repeatTimer: null,
   autoPlayTimer: null,
   isInteracting: false,
+  userPaused: false,
   stageBound: false,
   touchStartX: null,
   touchStartY: null,
@@ -93,10 +96,8 @@ function isLocalhostEnv() {
   return h === 'localhost' || h === '127.0.0.1' || window.location.protocol === 'file:';
 }
 
-function getPublicPageUrl() {
-  const handle = appState.profile && appState.profile.handle
-    ? AuthDB.sanitizeUsername(appState.profile.handle)
-    : '';
+function buildPublicUrlForHandle(rawHandle) {
+  const handle = AuthDB.sanitizeUsername(rawHandle);
   const origin = window.location.origin;
 
   if (!handle) return `${origin}/`;
@@ -104,6 +105,22 @@ function getPublicPageUrl() {
     return `${origin}/?u=${encodeURIComponent(handle)}`;
   }
   return `${origin}/${encodeURIComponent(handle)}`;
+}
+
+function buildPublicPathForHandle(rawHandle) {
+  const handle = AuthDB.sanitizeUsername(rawHandle);
+  if (!handle) return '/';
+  if (isLocalhostEnv()) {
+    return `/?u=${encodeURIComponent(handle)}`;
+  }
+  return `/${encodeURIComponent(handle)}`;
+}
+
+function getPublicPageUrl() {
+  const handle = appState.profile && appState.profile.handle
+    ? AuthDB.sanitizeUsername(appState.profile.handle)
+    : '';
+  return buildPublicUrlForHandle(handle);
 }
 
 /* ========================================================
@@ -202,6 +219,74 @@ function clearWallpaperVisual() {
 /* ========================================================
    PERSISTÊNCIA (CLOUD SUPABASE + FALLBACK LOCAL)
    ======================================================== */
+function findLocalProfileSuggestionsByUsername(rawUsername) {
+  const variants = AuthDB.getUsernameVariants(rawUsername);
+  if (variants.all.length === 0) {
+    return { directMatches: [], suggestions: [] };
+  }
+  try {
+    const allProfiles = JSON.parse(localStorage.getItem(PROFILES_STORAGE_KEY) || '{}');
+    const toMeta = (username) => {
+      const entry = allProfiles[username];
+      if (!entry || !entry.profile) return null;
+      return {
+        username,
+        name: entry.profile.name || username,
+        avatar_url: entry.profile.avatarUrl || ''
+      };
+    };
+    const directMatches = variants.direct.map(toMeta).filter(Boolean);
+    const suggestions = variants.all.map(toMeta).filter(Boolean);
+    return { directMatches, suggestions };
+  } catch (_) {
+    return { directMatches: [], suggestions: [] };
+  }
+}
+
+function renderNotFoundSuggestions(suggestions = []) {
+  const box = document.getElementById('notFoundSuggestionBox');
+  const listEl = document.getElementById('notFoundSuggestionsList');
+  if (!box || !listEl) return;
+
+  listEl.innerHTML = '';
+  if (!Array.isArray(suggestions) || suggestions.length === 0) {
+    box.style.display = 'none';
+    return;
+  }
+
+  suggestions.forEach(item => {
+    const cleanHandle = AuthDB.sanitizeUsername(item.username);
+    if (!cleanHandle) return;
+
+    const link = document.createElement('a');
+    link.href = buildPublicPathForHandle(cleanHandle);
+    link.className = 'not-found-suggestion-btn';
+
+    const left = document.createElement('div');
+    left.className = 'not-found-suggestion-meta';
+
+    const handleStrong = document.createElement('strong');
+    handleStrong.textContent = `@${cleanHandle}`;
+    left.appendChild(handleStrong);
+
+    if (item.name && item.name.trim() && item.name.trim().toLowerCase() !== cleanHandle) {
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = item.name.trim();
+      left.appendChild(nameSpan);
+    }
+
+    const action = document.createElement('span');
+    action.className = 'not-found-suggestion-cta';
+    action.textContent = 'Abrir perfil';
+
+    link.appendChild(left);
+    link.appendChild(action);
+    listEl.appendChild(link);
+  });
+
+  box.style.display = listEl.children.length > 0 ? 'flex' : 'none';
+}
+
 function loadLocalState(requestedUser = null) {
   try {
     if (requestedUser) {
@@ -322,6 +407,7 @@ async function bootstrapApp() {
     // CASO 1: Visitando um perfil específico (/@usuario ou ?u=usuario)
     if (viewingUsername) {
       let loadedProfile = null;
+      let redirectedFromHandle = '';
 
       if (cloudReady) {
         loadedProfile = await AuthDB.fetchPublicProfileByUsername(viewingUsername);
@@ -330,16 +416,40 @@ async function bootstrapApp() {
       }
 
       if (!loadedProfile) {
-        const notFoundHandle = document.getElementById('notFoundHandle');
-        if (notFoundHandle) notFoundHandle.textContent = `@${viewingUsername}`;
-        const claimBtn = document.getElementById('btnClaimUsername');
-        if (claimBtn) {
-          claimBtn.onclick = () => {
-            window.location.href = `/?claim=${encodeURIComponent(viewingUsername)}`;
-          };
+        const variantResult = cloudReady
+          ? await AuthDB.findProfileSuggestionsByUsername(viewingUsername)
+          : findLocalProfileSuggestionsByUsername(viewingUsername);
+
+        // Redireciona automaticamente somente quando houver correspondência única e segura
+        if (variantResult.directMatches.length === 1) {
+          const targetHandle = variantResult.directMatches[0].username;
+          const resolvedProfile = cloudReady
+            ? await AuthDB.fetchPublicProfileByUsername(targetHandle)
+            : loadLocalState(targetHandle);
+
+          if (resolvedProfile) {
+            redirectedFromHandle = viewingUsername;
+            viewingUsername = targetHandle;
+            loadedProfile = resolvedProfile;
+            try {
+              window.history.replaceState({}, document.title, buildPublicPathForHandle(targetHandle));
+            } catch (_) {}
+          }
         }
-        setActiveView('not-found');
-        return;
+
+        if (!loadedProfile) {
+          const notFoundHandle = document.getElementById('notFoundHandle');
+          if (notFoundHandle) notFoundHandle.textContent = `@${viewingUsername}`;
+          renderNotFoundSuggestions(variantResult.suggestions);
+          const claimBtn = document.getElementById('btnClaimUsername');
+          if (claimBtn) {
+            claimBtn.onclick = () => {
+              window.location.href = `/?claim=${encodeURIComponent(viewingUsername)}`;
+            };
+          }
+          setActiveView('not-found');
+          return;
+        }
       }
 
       appState = loadedProfile;
@@ -356,6 +466,9 @@ async function bootstrapApp() {
       applyVisualSettingsOnly();
       renderPublicView();
       setActiveView('profile');
+      if (redirectedFromHandle) {
+        showToast(`Redirecionado de @${redirectedFromHandle} para @${viewingUsername}`);
+      }
       return;
     }
 
@@ -381,10 +494,17 @@ function showAuthScreen(showSetupNotice) {
   const claim = params.get('claim');
   const claimNotice = document.getElementById('claimUsernameNotice');
   const claimLabel = document.getElementById('claimUsernameLabel');
+  const claimUrlPreview = document.getElementById('claimPublicUrlPreview');
+  const btnCopyClaimUrl = document.getElementById('btnCopyClaimUrl');
   if (claim && claimNotice && claimLabel) {
     const cleanClaim = AuthDB.sanitizeUsername(claim);
     if (cleanClaim) {
+      const claimUrl = buildPublicUrlForHandle(cleanClaim);
       claimLabel.textContent = `@${cleanClaim}`;
+      if (claimUrlPreview) claimUrlPreview.textContent = claimUrl;
+      if (btnCopyClaimUrl) {
+        btnCopyClaimUrl.onclick = () => copyToClipboard(claimUrl, `${claimUrl} copiado!`);
+      }
       claimNotice.style.display = 'flex';
       try { sessionStorage.setItem('aemeath_claim_username', cleanClaim); } catch (_) {}
     } else {
@@ -458,6 +578,7 @@ async function openOwnerDashboard() {
       showToast(`Seu @usuário só poderá ser alterado em ${formatFullDateTimeBr(cooldown.unlockDate)}.`, 'error');
     } else {
       if (inputHandle) inputHandle.value = claimedHandle;
+      updateProfileHandleUrlPreview(claimedHandle);
       showToast(`Personalize e salve para usar @${claimedHandle}!`);
     }
     return;
@@ -472,6 +593,11 @@ function applyVisualSettingsOnly() {
   applyCardOpacity(appState.settings.cardOpacity ?? 85, false);
   applyFontStyle(appState.settings.fontStyle || 'cyber', false);
   applyBgEffect(appState.settings.bgEffect || 'none', false);
+  applyFeaturedMediaLayout(
+    appState.settings.featuredMediaPosition || 'below',
+    appState.settings.featuredMediaCompact !== false,
+    false
+  );
   applyWallpaper(
     appState.settings.wallpaper,
     appState.settings.wallpaperBlur,
@@ -889,10 +1015,38 @@ function parseFeaturedMediaEmbed(rawUrl) {
   return null;
 }
 
+function applyFeaturedMediaLayout(position = 'below', compact = true, shouldSync = false) {
+  const normalizedPos = position === 'above' ? 'above' : 'below';
+  const isCompact = compact !== false;
+
+  appState.settings.featuredMediaPosition = normalizedPos;
+  appState.settings.featuredMediaCompact = isCompact;
+
+  document.body.classList.toggle('media-pos-above', normalizedPos === 'above');
+
+  const embedBox = document.querySelector('#featuredMediaContainer .featured-media-embed');
+  if (embedBox) {
+    embedBox.classList.toggle('compact', isCompact);
+  }
+
+  document.querySelectorAll('.featured-media-pos-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.mediaPos === normalizedPos);
+  });
+
+  const compactBtn = document.getElementById('btnToggleMediaCompact');
+  if (compactBtn) {
+    compactBtn.classList.toggle('active', isCompact);
+    compactBtn.setAttribute('aria-pressed', isCompact ? 'true' : 'false');
+  }
+
+  if (shouldSync) syncProfileSettings(false);
+}
+
 function renderFeaturedMedia(rawUrl) {
   const container = document.getElementById('featuredMediaContainer');
   if (!container) return;
 
+  const isCompact = appState.settings.featuredMediaCompact !== false;
   const media = parseFeaturedMediaEmbed(rawUrl);
   if (!media) {
     container.style.display = 'none';
@@ -912,22 +1066,25 @@ function renderFeaturedMedia(rawUrl) {
     container.dataset.provider === media.provider &&
     container.querySelector('iframe')
   ) {
+    const existingEmbed = container.querySelector('.featured-media-embed');
+    if (existingEmbed) existingEmbed.classList.toggle('compact', isCompact);
     return;
   }
 
   container.dataset.embedUrl = media.embedUrl;
   container.dataset.provider = media.provider;
 
+  const compactClass = isCompact ? ' compact' : '';
   const safeSrc = escapeHtml(media.embedUrl);
   if (media.provider === 'spotify') {
     container.innerHTML = `
-      <div class="featured-media-embed spotify">
+      <div class="featured-media-embed spotify${compactClass}">
         <iframe src="${safeSrc}" title="Player Spotify" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>
       </div>
     `;
   } else {
     container.innerHTML = `
-      <div class="featured-media-embed youtube">
+      <div class="featured-media-embed youtube${compactClass}">
         <iframe src="${safeSrc}" title="Player YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
       </div>
     `;
@@ -953,6 +1110,30 @@ function stopCarouselHoverScroll() {
   carousel3dState.hoverDir = 0;
 }
 
+function isCarouselReducedMotion() {
+  return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+function updateCarouselPauseUi() {
+  const pauseBtn = document.getElementById('btnCarouselPause');
+  const labelEl = document.getElementById('carouselPauseLabel');
+  if (!pauseBtn) return;
+
+  const isPaused = carousel3dState.userPaused || isCarouselReducedMotion();
+  pauseBtn.setAttribute('aria-pressed', isPaused ? 'true' : 'false');
+  pauseBtn.setAttribute('aria-label', isPaused ? 'Retomar rotação automática' : 'Pausar rotação automática');
+  pauseBtn.title = isPaused ? 'Retomar rotação automática' : 'Pausar rotação automática';
+  if (labelEl) labelEl.textContent = isPaused ? 'Retomar' : 'Pausar';
+
+  const iconEl = pauseBtn.querySelector('svg, i');
+  if (iconEl) {
+    const nextIcon = document.createElement('i');
+    nextIcon.setAttribute('data-lucide', isPaused ? 'play' : 'pause');
+    iconEl.replaceWith(nextIcon);
+  }
+  refreshLucideIcons();
+}
+
 function stopCarouselAutoPlay() {
   if (carousel3dState.autoPlayTimer) {
     clearInterval(carousel3dState.autoPlayTimer);
@@ -963,11 +1144,11 @@ function stopCarouselAutoPlay() {
 function startCarouselAutoPlay() {
   stopCarouselAutoPlay();
   if (carousel3dState.links.length <= 1) return;
-  if (carousel3dState.isInteracting) return;
-  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (carousel3dState.isInteracting || carousel3dState.userPaused) return;
+  if (isCarouselReducedMotion()) return;
 
   carousel3dState.autoPlayTimer = setInterval(() => {
-    if (document.hidden || carousel3dState.isInteracting || carousel3dState.hoverDir !== 0) return;
+    if (document.hidden || carousel3dState.isInteracting || carousel3dState.userPaused || carousel3dState.hoverDir !== 0) return;
     if (carousel3dState.links.length <= 1) {
       stopCarouselAutoPlay();
       return;
@@ -1035,10 +1216,48 @@ function bindCarousel3dStageEvents() {
   if (carousel3dState.stageBound) return;
   const section = document.getElementById('carouselLinksSection');
   const stage = document.getElementById('carousel3dStage');
+  const prevBtn = document.getElementById('btnCarouselPrev');
+  const nextBtn = document.getElementById('btnCarouselNext');
+  const pauseBtn = document.getElementById('btnCarouselPause');
   if (!stage) return;
   carousel3dState.stageBound = true;
 
-  // Pausa o autoplay enquanto o usuário interage com o carrossel (hover ou foco) e retoma ao sair
+  if (prevBtn) {
+    prevBtn.addEventListener('click', () => {
+      stopCarouselHoverScroll();
+      stepCarousel3d(-1);
+      if (!carousel3dState.isInteracting && !carousel3dState.userPaused) startCarouselAutoPlay();
+    });
+  }
+
+  if (nextBtn) {
+    nextBtn.addEventListener('click', () => {
+      stopCarouselHoverScroll();
+      stepCarousel3d(1);
+      if (!carousel3dState.isInteracting && !carousel3dState.userPaused) startCarouselAutoPlay();
+    });
+  }
+
+  if (pauseBtn) {
+    pauseBtn.addEventListener('click', () => {
+      if (isCarouselReducedMotion()) {
+        carousel3dState.userPaused = true;
+        stopCarouselAutoPlay();
+        updateCarouselPauseUi();
+        showToast('Movimento reduzido ativo no navegador: rotação automática mantida pausada.');
+        return;
+      }
+      carousel3dState.userPaused = !carousel3dState.userPaused;
+      if (carousel3dState.userPaused) {
+        stopCarouselAutoPlay();
+      } else {
+        startCarouselAutoPlay();
+      }
+      updateCarouselPauseUi();
+    });
+  }
+
+  // Pausa o autoplay enquanto o usuário interage com o carrossel (hover, foco ou toque) e retoma ao sair
   if (section) {
     section.addEventListener('pointerenter', (e) => {
       if (e.pointerType === 'mouse') {
@@ -1053,11 +1272,9 @@ function bindCarousel3dStageEvents() {
         startCarouselAutoPlay();
       }
     });
-    section.addEventListener('focusin', (e) => {
-      if (e.target && typeof e.target.matches === 'function' && e.target.matches(':focus-visible')) {
-        carousel3dState.isInteracting = true;
-        stopCarouselAutoPlay();
-      }
+    section.addEventListener('focusin', () => {
+      carousel3dState.isInteracting = true;
+      stopCarouselAutoPlay();
     });
     section.addEventListener('focusout', (e) => {
       if (!section.contains(e.relatedTarget)) {
@@ -1169,6 +1386,7 @@ function bindCarousel3dStageEvents() {
 function updateCarousel3dPositions() {
   const stage = document.getElementById('carousel3dStage');
   const titleEl = document.getElementById('carousel3dTitle');
+  const actionBadgeEl = document.getElementById('carousel3dActionBadge');
   const subtitleEl = document.getElementById('carousel3dSubtitle');
   const dotsEl = document.getElementById('carousel3dDots');
   if (!stage) return;
@@ -1205,17 +1423,37 @@ function updateCarousel3dPositions() {
     el.dataset.slot = slot;
     el.setAttribute('aria-current', slot === 'center' ? 'true' : 'false');
     el.tabIndex = slot === 'center' ? 0 : -1;
+
+    const linkItem = links[idx];
+    if (linkItem) {
+      const isCopy = linkItem.linkType === 'copy';
+      const titleText = linkItem.title || 'Item';
+      const copyPreview = (linkItem.copyValue || '').trim();
+      if (slot === 'center') {
+        el.setAttribute('aria-label', isCopy
+          ? (copyPreview ? `Copiar ${titleText}: ${copyPreview}` : `Copiar ${titleText}`)
+          : `Abrir ${titleText}`);
+      } else {
+        el.setAttribute('aria-label', `Selecionar ${titleText} (${isCopy ? 'Copiar' : 'Abrir'})`);
+      }
+    }
   });
 
   const activeLink = links[activeIdx];
   if (activeLink) {
     const isCopyCard = activeLink.linkType === 'copy';
-    const subText = activeLink.subtitle || (isCopyCard ? 'Clique no ícone para copiar' : '');
+    const copyPreview = (activeLink.copyValue || '').trim();
+    const subText = (activeLink.subtitle || '').trim() || (isCopyCard ? (copyPreview || 'Clique no ícone para copiar') : '');
     if (titleEl) titleEl.textContent = activeLink.title || '';
-    if (subtitleEl) {
-      subtitleEl.textContent = subText;
-      subtitleEl.style.display = subText ? 'block' : 'none';
+    if (actionBadgeEl) {
+      actionBadgeEl.className = `carousel-action-pill ${isCopyCard ? 'is-copy' : 'is-url'}`;
+      actionBadgeEl.innerHTML = `<i data-lucide="${isCopyCard ? 'copy' : 'external-link'}"></i><span>${isCopyCard ? 'Copiar' : 'Abrir'}</span>`;
     }
+    if (subtitleEl) {
+      subtitleEl.textContent = subText || '\u00A0';
+      subtitleEl.classList.toggle('is-empty', !subText);
+    }
+    refreshLucideIcons();
   }
 
   if (dotsEl) {
@@ -1231,6 +1469,9 @@ function renderCarouselLinks(carouselLinks) {
   const section = document.getElementById('carouselLinksSection');
   const stage = document.getElementById('carousel3dStage');
   const dotsEl = document.getElementById('carousel3dDots');
+  const controlsEl = document.getElementById('carousel3dControls');
+  const prevBtn = document.getElementById('btnCarouselPrev');
+  const nextBtn = document.getElementById('btnCarouselNext');
   if (!section || !stage) return;
 
   stopCarouselHoverScroll();
@@ -1257,17 +1498,22 @@ function renderCarouselLinks(carouselLinks) {
     carousel3dState.activeIndex = 0;
   }
 
+  const hasMultiple = carousel3dState.links.length > 1;
   section.style.display = 'flex';
+  if (prevBtn) prevBtn.style.display = hasMultiple ? 'inline-flex' : 'none';
+  if (nextBtn) nextBtn.style.display = hasMultiple ? 'inline-flex' : 'none';
+  if (controlsEl) controlsEl.style.display = hasMultiple ? 'flex' : 'none';
   stage.innerHTML = '';
 
   carousel3dState.links.forEach((link, idx) => {
     const isCopyCard = link.linkType === 'copy';
     const item = document.createElement(isCopyCard ? 'button' : 'a');
-    item.className = `carousel-3d-item ${isCopyCard ? 'carousel-3d-copy' : ''} ${link.highlight ? 'highlighted' : ''}`;
+    item.className = `carousel-3d-item ${isCopyCard ? 'carousel-3d-copy' : 'carousel-3d-url'} ${link.highlight ? 'highlighted' : ''}`;
     item.dataset.id = link.id;
     item.dataset.index = String(idx);
-    item.title = link.title || '';
-    item.setAttribute('aria-label', isCopyCard ? `Copiar ${link.title}` : `Abrir ${link.title}`);
+    const titleLabel = link.title || `Item ${idx + 1}`;
+    item.title = `${titleLabel} — ${isCopyCard ? 'Copiar' : 'Abrir link'}`;
+    item.setAttribute('aria-label', isCopyCard ? `Copiar ${titleLabel}` : `Abrir ${titleLabel}`);
 
     if (isCopyCard) {
       item.type = 'button';
@@ -1283,12 +1529,12 @@ function renderCarouselLinks(carouselLinks) {
         e.preventDefault();
         stopCarouselHoverScroll();
         stepCarousel3d(slot === 'left' ? -1 : 1);
-        if (!carousel3dState.isInteracting) startCarouselAutoPlay();
+        if (!carousel3dState.isInteracting && !carousel3dState.userPaused) startCarouselAutoPlay();
         return;
       }
       registerLinkClick(link.id);
       if (isCopyCard) {
-        copyToClipboard(link.copyValue || '', `"${link.title}" copiado!`);
+        copyLinkValue(link);
       }
     });
 
@@ -1297,7 +1543,10 @@ function renderCarouselLinks(carouselLinks) {
       <span class="carousel-3d-orb">
         ${iconHtml}
       </span>
-      ${isCopyCard ? '<span class="carousel-orb-copy-badge" aria-hidden="true"><i data-lucide="copy"></i></span>' : ''}
+      <span class="carousel-orb-action-badge ${isCopyCard ? 'is-copy' : 'is-url'}" aria-hidden="true">
+        <i data-lucide="${isCopyCard ? 'copy' : 'external-link'}"></i>
+      </span>
+      <span class="carousel-3d-side-label" aria-hidden="true">${escapeHtml(titleLabel)}</span>
     `;
 
     stage.appendChild(item);
@@ -1305,18 +1554,19 @@ function renderCarouselLinks(carouselLinks) {
 
   if (dotsEl) {
     dotsEl.innerHTML = '';
-    if (carousel3dState.links.length > 1) {
+    if (hasMultiple) {
       dotsEl.style.display = 'flex';
       carousel3dState.links.forEach((link, idx) => {
         const dot = document.createElement('button');
         dot.type = 'button';
+        dot.role = 'tab';
         dot.className = 'carousel-3d-dot';
-        dot.title = link.title || `Item ${idx + 1}`;
+        dot.title = `${link.title || `Item ${idx + 1}`} (${link.linkType === 'copy' ? 'Copiar' : 'Abrir'})`;
         dot.setAttribute('aria-label', `Ir para ${link.title || `item ${idx + 1}`}`);
         dot.addEventListener('click', () => {
           stopCarouselHoverScroll();
           goToCarousel3dIndex(idx);
-          if (!carousel3dState.isInteracting) startCarouselAutoPlay();
+          if (!carousel3dState.isInteracting && !carousel3dState.userPaused) startCarouselAutoPlay();
         });
         dotsEl.appendChild(dot);
       });
@@ -1327,6 +1577,7 @@ function renderCarouselLinks(carouselLinks) {
 
   bindCarousel3dStageEvents();
   updateCarousel3dPositions();
+  updateCarouselPauseUi();
   startCarouselAutoPlay();
 }
 
@@ -1392,9 +1643,11 @@ function renderLinksList(links) {
 
     if (isCopyCard) {
       card.type = 'button';
+      const copyPreview = (link.copyValue || '').trim();
+      card.setAttribute('aria-label', copyPreview ? `Copiar ${link.title}: ${copyPreview}` : `Copiar ${link.title}`);
       card.addEventListener('click', () => {
         registerLinkClick(link.id);
-        copyToClipboard(link.copyValue || '', `"${link.title}" copiado!`);
+        copyLinkValue(link);
       });
     } else {
       card.href = formatUrl(link.url);
@@ -2602,6 +2855,7 @@ function populateAdminFields() {
   if (inputName) inputName.value = profile.name || '';
   if (inputHandle) inputHandle.value = (profile.handle || '').replace(/^@/, '');
   updateHandleCooldownUi();
+  updateProfileHandleUrlPreview(profile.handle || '');
   if (inputBio) {
     inputBio.value = profile.bio || '';
     if (bioCharCount) bioCharCount.textContent = (profile.bio || '').length;
@@ -2620,6 +2874,11 @@ function populateAdminFields() {
   applyCardOpacity(settings.cardOpacity ?? 85, false);
   applyFontStyle(settings.fontStyle || 'cyber', false);
   applyBgEffect(settings.bgEffect || 'none', false);
+  applyFeaturedMediaLayout(
+    settings.featuredMediaPosition || 'below',
+    settings.featuredMediaCompact !== false,
+    false
+  );
   applyWallpaper(settings.wallpaper, settings.wallpaperBlur, settings.wallpaperOverlay, false);
 
   updateAccountUrlDisplay();
@@ -2843,6 +3102,19 @@ function updateAvatarPreview(url, name) {
   } else {
     img.style.display = 'none';
     fallback.style.display = 'flex';
+  }
+}
+
+function updateProfileHandleUrlPreview(rawHandle) {
+  const urlTextEl = document.getElementById('profileHandleUrlText');
+  const copyBtn = document.getElementById('btnCopyProfileHandleUrl');
+  if (!urlTextEl) return;
+
+  const clean = AuthDB.sanitizeUsername(rawHandle) || AuthDB.sanitizeUsername(appState.profile.handle) || 'seulink';
+  const finalUrl = buildPublicUrlForHandle(clean);
+  urlTextEl.textContent = finalUrl;
+  if (copyBtn) {
+    copyBtn.dataset.copyUrl = finalUrl;
   }
 }
 
@@ -3278,30 +3550,74 @@ function closeShareModal() {
   modal.setAttribute('aria-hidden', 'true');
 }
 
+function formatCopyToastValue(value) {
+  const clean = String(value || '').trim();
+  return clean.length > 64 ? `${clean.slice(0, 61)}...` : clean;
+}
+
+function copyLinkValue(link) {
+  const valueToCopy = link && typeof link.copyValue === 'string' ? link.copyValue.trim() : '';
+  if (!valueToCopy) {
+    showToast('Nenhum texto configurado para copiar neste item.', 'error');
+    return false;
+  }
+  const displayVal = formatCopyToastValue(valueToCopy);
+  copyToClipboard(valueToCopy, `${displayVal} copiado!`);
+  return true;
+}
+
+function handleManualCopyFallback(text) {
+  const displayVal = formatCopyToastValue(text);
+  showToast(`Sem permissão para copiar automaticamente. Copie manualmente: ${displayVal}`, 'error');
+  try {
+    if (typeof window !== 'undefined' && typeof window.prompt === 'function') {
+      window.prompt('Não foi possível copiar automaticamente. Copie o valor abaixo:', text);
+    }
+  } catch (_) {}
+}
+
 function copyToClipboard(text, successMsg = 'Link copiado com sucesso!') {
-  if (navigator.clipboard && window.isSecureContext) {
-    navigator.clipboard.writeText(text)
+  const value = typeof text === 'string' ? text.trim() : String(text ?? '').trim();
+  if (!value) {
+    showToast('Nada disponível para copiar.', 'error');
+    return;
+  }
+
+  if (navigator.clipboard && window.isSecureContext && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(value)
       .then(() => showToast(successMsg, 'success'))
-      .catch(() => fallbackCopy(text, successMsg));
+      .catch(() => fallbackCopy(value, successMsg));
   } else {
-    fallbackCopy(text, successMsg);
+    fallbackCopy(value, successMsg);
   }
 }
 
 function fallbackCopy(text, successMsg) {
   const textArea = document.createElement('textarea');
   textArea.value = text;
+  textArea.setAttribute('readonly', '');
   textArea.style.position = 'fixed';
+  textArea.style.top = '0';
+  textArea.style.left = '-9999px';
   textArea.style.opacity = '0';
   document.body.appendChild(textArea);
-  textArea.select();
+  let copied = false;
   try {
-    document.execCommand('copy');
-    showToast(successMsg, 'success');
-  } catch (err) {
-    showToast('Não foi possível copiar automaticamente.', 'error');
+    textArea.focus();
+    textArea.select();
+    textArea.setSelectionRange(0, text.length);
+    copied = Boolean(document.execCommand('copy'));
+  } catch (_) {
+    copied = false;
+  } finally {
+    document.body.removeChild(textArea);
   }
-  document.body.removeChild(textArea);
+
+  if (copied) {
+    showToast(successMsg, 'success');
+  } else {
+    handleManualCopyFallback(text);
+  }
 }
 
 function showToast(message, type = 'success') {
@@ -3403,6 +3719,25 @@ function initEventHandlers() {
       renderFeaturedMedia('');
       syncProfileSettings(false);
       showToast('Mídia em destaque removida.');
+    });
+  }
+
+  document.querySelectorAll('.featured-media-pos-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const nextPos = btn.dataset.mediaPos === 'above' ? 'above' : 'below';
+      applyFeaturedMediaLayout(nextPos, appState.settings.featuredMediaCompact !== false, true);
+      showToast(nextPos === 'below'
+        ? 'Mídia posicionada abaixo dos links principais.'
+        : 'Mídia posicionada acima dos links principais.');
+    });
+  });
+
+  const btnToggleMediaCompact = document.getElementById('btnToggleMediaCompact');
+  if (btnToggleMediaCompact) {
+    btnToggleMediaCompact.addEventListener('click', () => {
+      const nextCompact = !(appState.settings.featuredMediaCompact !== false);
+      applyFeaturedMediaLayout(appState.settings.featuredMediaPosition || 'below', nextCompact, true);
+      showToast(nextCompact ? 'Player compacto ativado.' : 'Player em tamanho completo ativado.');
     });
   }
 
@@ -3666,6 +4001,15 @@ function initEventHandlers() {
     }
     if (avatarFallbackEl) avatarFallbackEl.textContent = initials;
     if (avatarPreviewFallbackEl) avatarPreviewFallbackEl.textContent = initials;
+    updateProfileHandleUrlPreview(rawHandle);
+  }
+
+  const btnCopyProfileHandleUrl = document.getElementById('btnCopyProfileHandleUrl');
+  if (btnCopyProfileHandleUrl) {
+    btnCopyProfileHandleUrl.addEventListener('click', () => {
+      const targetUrl = btnCopyProfileHandleUrl.dataset.copyUrl || getPublicPageUrl();
+      copyToClipboard(targetUrl, `${targetUrl} copiado!`);
+    });
   }
 
   if (inputName) {

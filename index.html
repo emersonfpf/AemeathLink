@@ -33,7 +33,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=32">
+  <link rel="stylesheet" href="/css/style.css?v=33">
 </head>
 <body class="font-style-cyber">
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
@@ -116,8 +116,17 @@
 
       <!-- Aviso ao reivindicar um @usuário vindo da tela 404 -->
       <div id="claimUsernameNotice" class="claim-username-notice" style="display: none;">
-        <i data-lucide="sparkles"></i>
-        <span>Entre para reivindicar <strong id="claimUsernameLabel">@usuario</strong></span>
+        <div class="claim-username-top">
+          <i data-lucide="sparkles"></i>
+          <span>Entre para reivindicar <strong id="claimUsernameLabel">@usuario</strong></span>
+        </div>
+        <div class="claim-url-row">
+          <code id="claimPublicUrlPreview" class="handle-url-code">https://aemeath-link.vercel.app/usuario</code>
+          <button type="button" id="btnCopyClaimUrl" class="btn-icon-mini" title="Copiar endereço público" aria-label="Copiar endereço público">
+            <i data-lucide="copy"></i>
+          </button>
+        </div>
+        <p class="handle-social-hint">O @usuário do Aemeath Link pode ser diferente do seu nome nas redes sociais.</p>
       </div>
 
       <!-- Login Social: Google, Discord, Twitch e GitHub -->
@@ -192,6 +201,10 @@
         <img src="/Aemeath/doubt.gif" alt="Aemeath em dúvida" class="auth-mascot-img">
       </div>
       <h2>Perfil <span id="notFoundHandle">@usuario</span> não encontrado</h2>
+      <div id="notFoundSuggestionBox" class="not-found-suggestions" style="display: none;">
+        <p class="not-found-suggestions-title">Você quis dizer:</p>
+        <div id="notFoundSuggestionsList" class="not-found-suggestions-list"></div>
+      </div>
       <p>Esse endereço ainda está livre no <strong>Aemeath Link</strong>! Quer garantir esse nome para você?</p>
       <div class="not-found-actions">
         <button type="button" id="btnClaimUsername" class="btn btn-primary full-width">
@@ -233,14 +246,34 @@
 
       <!-- Painel de Rolagem Lateral 3D (Ícones Redondos — 3 por vez) -->
       <section id="carouselLinksSection" class="carousel-links-section" style="display: none;" aria-label="Links em Carrossel 3D">
-        <div id="carousel3dStage" class="carousel-3d-stage" tabindex="0" role="region" aria-roledescription="carrossel 3D" aria-label="Painel giratório de links">
-          <!-- Ícones redondos gerados dinamicamente via JS -->
+        <div class="carousel-3d-viewport">
+          <button type="button" id="btnCarouselPrev" class="carousel-nav-btn carousel-nav-prev" aria-label="Item anterior" title="Item anterior">
+            <i data-lucide="chevron-left"></i>
+          </button>
+          <div id="carousel3dStage" class="carousel-3d-stage" tabindex="0" role="region" aria-roledescription="carrossel 3D" aria-label="Painel giratório de links">
+            <!-- Ícones redondos gerados dinamicamente via JS -->
+          </div>
+          <button type="button" id="btnCarouselNext" class="carousel-nav-btn carousel-nav-next" aria-label="Próximo item" title="Próximo item">
+            <i data-lucide="chevron-right"></i>
+          </button>
         </div>
         <div id="carousel3dMeta" class="carousel-3d-meta">
-          <span id="carousel3dTitle" class="carousel-3d-title"></span>
-          <span id="carousel3dSubtitle" class="carousel-3d-subtitle"></span>
+          <div class="carousel-3d-title-row">
+            <span id="carousel3dTitle" class="carousel-3d-title"></span>
+            <span id="carousel3dActionBadge" class="carousel-action-pill is-url" aria-hidden="true">Abrir</span>
+          </div>
+          <span id="carousel3dSubtitle" class="carousel-3d-subtitle is-empty">&nbsp;</span>
         </div>
-        <div id="carousel3dDots" class="carousel-3d-dots" aria-label="Indicadores do carrossel"></div>
+        <div id="carousel3dControls" class="carousel-3d-controls">
+          <div id="carousel3dDots" class="carousel-3d-dots" role="tablist" aria-label="Indicadores do carrossel"></div>
+          <div class="carousel-3d-toolbar">
+            <span id="carousel3dHint" class="carousel-3d-hint">Arraste ou use as setas</span>
+            <button type="button" id="btnCarouselPause" class="carousel-pause-btn" aria-pressed="false" aria-label="Pausar rotação automática" title="Pausar rotação automática">
+              <i data-lucide="pause"></i>
+              <span id="carouselPauseLabel">Pausar</span>
+            </button>
+          </div>
+        </div>
       </section>
 
       <!-- Embed de Mídia em Destaque (Spotify ou YouTube) -->
@@ -370,6 +403,23 @@
                 <i data-lucide="trash-2"></i>
               </button>
             </div>
+            <div class="featured-media-layout-options">
+              <div class="featured-media-layout-group">
+                <span class="featured-media-option-label">Posição no perfil:</span>
+                <div class="featured-media-pos-switcher" role="group" aria-label="Posição da mídia em destaque">
+                  <button type="button" class="featured-media-pos-btn active" data-media-pos="below">
+                    <i data-lucide="arrow-down-to-line"></i> Abaixo dos links
+                  </button>
+                  <button type="button" class="featured-media-pos-btn" data-media-pos="above">
+                    <i data-lucide="arrow-up-to-line"></i> Acima dos links
+                  </button>
+                </div>
+              </div>
+              <button type="button" id="btnToggleMediaCompact" class="featured-media-compact-toggle active" aria-pressed="true">
+                <i data-lucide="minimize-2"></i>
+                <span>Player compacto</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -438,6 +488,17 @@
             <div class="form-group">
               <label for="inputHandle">@ Nome de Usuário</label>
               <input type="text" id="inputHandle" class="input-field" placeholder="Ex.: seuusuario">
+            </div>
+
+            <div id="profileHandleUrlBox" class="form-group full-width handle-url-preview-box">
+              <div class="handle-url-preview-row">
+                <span class="handle-url-preview-label">URL pública final:</span>
+                <code id="profileHandleUrlText" class="handle-url-code">https://aemeath-link.vercel.app/seulink</code>
+                <button type="button" id="btnCopyProfileHandleUrl" class="btn-icon-mini" title="Copiar URL pública" aria-label="Copiar URL pública">
+                  <i data-lucide="copy"></i>
+                </button>
+              </div>
+              <p class="handle-social-hint">Seu @ no Aemeath Link pode ser diferente do seu @ nas redes sociais (como Discord ou X).</p>
             </div>
 
             <div id="handleCooldownNotice" class="form-group full-width handle-cooldown-notice" style="display: none;">
@@ -1056,7 +1117,7 @@
   <!-- Scripts: Ícones, Configuração Supabase, Auth/DB e Aplicação Principal -->
   <script src="/js/platform-icons.js?v=27"></script>
   <script src="/js/supabase-config.js?v=23"></script>
-  <script src="/js/auth-db.js?v=26"></script>
-  <script src="/js/app.js?v=34"></script>
+  <script src="/js/auth-db.js?v=27"></script>
+  <script src="/js/app.js?v=35"></script>
 </body>
 </html>

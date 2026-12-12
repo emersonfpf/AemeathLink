@@ -37,6 +37,73 @@ const AuthDB = (() => {
   }
 
   /**
+   * Gera variantes seguras e previsíveis de um @usuário quando o endereço exato não existe.
+   * Separa variantes de redirecionamento direto (remoção de separadores extras nas bordas ou repetidos)
+   * das variantes de sugestão na página 404, evitando ambiguidade entre contas diferentes.
+   */
+  function getUsernameVariants(rawUsername) {
+    const clean = sanitizeUsername(rawUsername);
+    if (!clean) return { direct: [], suggestion: [], all: [] };
+
+    const isValidCandidate = (candidate) => {
+      if (!candidate || candidate === clean) return false;
+      return validateUsername(candidate).valid;
+    };
+
+    const directSet = new Set();
+    const suggestionSet = new Set();
+
+    const addDirect = (candidate) => {
+      if (isValidCandidate(candidate)) directSet.add(candidate);
+    };
+    const addSuggestion = (candidate) => {
+      if (isValidCandidate(candidate) && !directSet.has(candidate)) {
+        suggestionSet.add(candidate);
+      }
+    };
+
+    // Variantes diretas (erros comuns ao colar @ com _/./- no fim, início ou duplicado)
+    const strippedTrailing = clean.replace(/[._-]+$/, '');
+    const strippedLeading = clean.replace(/^[._-]+/, '');
+    const strippedBoth = clean.replace(/^[._-]+|[._-]+$/g, '');
+    const collapsed = clean.replace(/([._-])\1+/g, '$1');
+    const collapsedTrimmed = collapsed.replace(/^[._-]+|[._-]+$/g, '');
+
+    addDirect(strippedTrailing);
+    addDirect(strippedLeading);
+    addDirect(strippedBoth);
+    addDirect(collapsed);
+    addDirect(collapsedTrimmed);
+
+    // Variantes de sugestão na tela 404 (troca/remoção de separadores ou _ final ausente)
+    const noSeparators = clean.replace(/[._-]+/g, '');
+    addSuggestion(noSeparators);
+    if (clean.includes('_')) {
+      addSuggestion(clean.replace(/_/g, '.'));
+      addSuggestion(clean.replace(/_/g, '-'));
+    }
+    if (clean.includes('.')) {
+      addSuggestion(clean.replace(/\./g, '_'));
+      addSuggestion(clean.replace(/\./g, '-'));
+    }
+    if (clean.includes('-')) {
+      addSuggestion(clean.replace(/-/g, '_'));
+      addSuggestion(clean.replace(/-/g, '.'));
+    }
+    if (!/[._-]$/.test(clean) && clean.length < 30) {
+      addSuggestion(`${clean}_`);
+    }
+
+    const direct = Array.from(directSet);
+    const suggestion = Array.from(suggestionSet);
+    return {
+      direct,
+      suggestion,
+      all: [...direct, ...suggestion]
+    };
+  }
+
+  /**
    * Mapeia linha do PostgreSQL (snake_case) para o estado da UI (camelCase)
    */
   function mapDbToState(dbProfile, dbLinks = []) {
@@ -60,7 +127,9 @@ const AuthDB = (() => {
         bgEffect: dbProfile.bg_effect || 'none',
         cardOpacity: Number(dbProfile.card_opacity ?? 85),
         fontStyle: dbProfile.font_style || 'cyber',
-        featuredMediaUrl: dbProfile.featured_media_url || ''
+        featuredMediaUrl: dbProfile.featured_media_url || '',
+        featuredMediaPosition: dbProfile.featured_media_position === 'above' ? 'above' : 'below',
+        featuredMediaCompact: dbProfile.featured_media_compact !== false
       },
       links: (dbLinks || []).map((l, idx) => ({
         id: l.id,
@@ -246,6 +315,37 @@ const AuthDB = (() => {
     return mapDbToState(profile, links || []);
   }
 
+  async function findProfileSuggestionsByUsername(rawUsername) {
+    const client = getSupabaseClient();
+    const variants = getUsernameVariants(rawUsername);
+    if (!client || variants.all.length === 0) {
+      return { directMatches: [], suggestions: [] };
+    }
+
+    const { data, error } = await client
+      .from('profiles')
+      .select('username, name, avatar_url')
+      .in('username', variants.all)
+      .limit(5);
+
+    if (error || !Array.isArray(data) || data.length === 0) {
+      return { directMatches: [], suggestions: [] };
+    }
+
+    const byUsername = new Map(data.map(item => [item.username, item]));
+    const directMatches = variants.direct
+      .map(u => byUsername.get(u))
+      .filter(Boolean);
+    const orderedSuggestions = variants.all
+      .map(u => byUsername.get(u))
+      .filter(Boolean);
+
+    return {
+      directMatches,
+      suggestions: orderedSuggestions
+    };
+  }
+
   async function fetchOwnerData(userId) {
     const client = getSupabaseClient();
     if (!client || !userId) return null;
@@ -298,7 +398,9 @@ const AuthDB = (() => {
       bg_effect: state.settings.bgEffect || 'none',
       card_opacity: Math.max(25, Math.min(100, Number(state.settings.cardOpacity ?? 85))),
       font_style: state.settings.fontStyle || 'cyber',
-      featured_media_url: state.settings.featuredMediaUrl || ''
+      featured_media_url: state.settings.featuredMediaUrl || '',
+      featured_media_position: state.settings.featuredMediaPosition === 'above' ? 'above' : 'below',
+      featured_media_compact: state.settings.featuredMediaCompact !== false
     };
 
     if (cleanHandle && USERNAME_REGEX.test(cleanHandle)) {
@@ -584,6 +686,7 @@ const AuthDB = (() => {
   return {
     sanitizeUsername,
     validateUsername,
+    getUsernameVariants,
     checkUsernameAvailable,
     signInWithOAuth,
     deleteOwnAccount,
@@ -594,6 +697,7 @@ const AuthDB = (() => {
     unlinkIdentity,
     onAuthStateChange,
     fetchPublicProfileByUsername,
+    findProfileSuggestionsByUsername,
     fetchOwnerData,
     saveProfileAndSettings,
     createLink,
