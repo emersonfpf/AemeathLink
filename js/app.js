@@ -190,13 +190,56 @@ function setActiveView(viewName) {
 }
 
 const LIVEPIX_PREF_KEY = 'aemeath_livepix_widget_state';
+let livepixSlowTimer = null;
+
+function resetLivepixSkeletonUi(isSlowOrError = false) {
+  const skeleton = document.getElementById('livepixSkeleton');
+  const qrPlaceholder = document.getElementById('livepixSkeletonQr');
+  const textEl = document.getElementById('livepixSkeletonText');
+  const slowActions = document.getElementById('livepixSlowActions');
+  if (!skeleton) return;
+
+  skeleton.style.display = 'flex';
+  if (qrPlaceholder) qrPlaceholder.style.display = isSlowOrError ? 'none' : 'block';
+  if (textEl) {
+    textEl.textContent = isSlowOrError
+      ? 'Demorando para carregar o QR Code LivePix.'
+      : 'Carregando QR Code LivePix...';
+  }
+  if (slowActions) slowActions.style.display = isSlowOrError ? 'flex' : 'none';
+}
+
+function loadLivepixIframe(forceReload = false) {
+  const iframe = document.getElementById('livepixIframe');
+  if (!iframe || !iframe.dataset.src) return;
+  if (!forceReload && iframe.getAttribute('src')) return;
+
+  if (livepixSlowTimer) {
+    clearTimeout(livepixSlowTimer);
+    livepixSlowTimer = null;
+  }
+
+  iframe.classList.remove('is-loaded');
+  resetLivepixSkeletonUi(false);
+
+  const baseSrc = iframe.dataset.src;
+  const targetSrc = forceReload
+    ? `${baseSrc}${baseSrc.includes('?') ? '&' : '?'}r=${Date.now()}`
+    : baseSrc;
+  iframe.setAttribute('src', targetSrc);
+
+  // Não esconde o skeleton como carregado no timeout: exibe opção de tentar novamente ou abrir fora
+  livepixSlowTimer = setTimeout(() => {
+    if (!iframe.classList.contains('is-loaded')) {
+      resetLivepixSkeletonUi(true);
+    }
+  }, 6000);
+}
 
 function setLivepixWidgetExpanded(expanded, persist = false) {
   const card = document.getElementById('livepixSupportCard');
   const expandBtn = document.getElementById('btnExpandLivepix');
   const toggleBtn = document.getElementById('btnToggleLivepix');
-  const iframe = document.getElementById('livepixIframe');
-  const skeleton = document.getElementById('livepixSkeleton');
   if (!card || !expandBtn) return;
 
   const isExpanded = Boolean(expanded);
@@ -205,15 +248,8 @@ function setLivepixWidgetExpanded(expanded, persist = false) {
   expandBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
   if (toggleBtn) toggleBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
 
-  if (isExpanded && iframe && !iframe.getAttribute('src') && iframe.dataset.src) {
-    if (skeleton) skeleton.style.display = 'flex';
-    iframe.setAttribute('src', iframe.dataset.src);
-    setTimeout(() => {
-      if (skeleton && iframe.getAttribute('src')) {
-        skeleton.style.display = 'none';
-        iframe.classList.add('is-loaded');
-      }
-    }, 6000);
+  if (isExpanded) {
+    loadLivepixIframe(false);
   }
 
   if (persist) {
@@ -716,10 +752,26 @@ function initAuthHandlers() {
   if (livepixIframe) {
     livepixIframe.addEventListener('load', () => {
       if (livepixIframe.getAttribute('src')) {
+        if (livepixSlowTimer) {
+          clearTimeout(livepixSlowTimer);
+          livepixSlowTimer = null;
+        }
         livepixIframe.classList.add('is-loaded');
         if (livepixSkeleton) livepixSkeleton.style.display = 'none';
       }
     });
+    livepixIframe.addEventListener('error', () => {
+      if (livepixSlowTimer) {
+        clearTimeout(livepixSlowTimer);
+        livepixSlowTimer = null;
+      }
+      resetLivepixSkeletonUi(true);
+    });
+  }
+
+  const btnRetryLivepix = document.getElementById('btnRetryLivepix');
+  if (btnRetryLivepix) {
+    btnRetryLivepix.addEventListener('click', () => loadLivepixIframe(true));
   }
 
   if (btnToggleLivepix) {
@@ -857,12 +909,16 @@ function translateAuthError(err) {
    RENDERIZAÇÃO DA PÁGINA PÚBLICA
    ======================================================== */
 function parseMascotStatusValue(rawValue) {
-  if (!rawValue || rawValue === 'none') {
+  if (!rawValue) {
     return { isNone: true, baseValue: 'none', token: '', label: '', detail: '' };
   }
   const str = String(rawValue);
   const pipeIdx = str.indexOf('|');
-  const baseValue = (pipeIdx >= 0 ? str.slice(0, pipeIdx) : str).trim() || 'gif:happy Online';
+  const rawBase = (pipeIdx >= 0 ? str.slice(0, pipeIdx) : str).trim();
+  if (!rawBase || rawBase.toLowerCase() === 'none') {
+    return { isNone: true, baseValue: 'none', token: '', label: '', detail: '' };
+  }
+  const baseValue = rawBase;
   const detail = pipeIdx >= 0 ? str.slice(pipeIdx + 1).trim().slice(0, 36) : '';
   const parts = baseValue.split(' ');
   const token = parts[0] || '🌸';
@@ -871,8 +927,8 @@ function parseMascotStatusValue(rawValue) {
 }
 
 function composeMascotStatusValue(baseValue, detail = '') {
-  if (!baseValue || baseValue === 'none') return 'none';
-  const cleanBase = String(baseValue).split('|')[0].trim() || 'gif:happy Online';
+  const cleanBase = String(baseValue || '').split('|')[0].trim();
+  if (!cleanBase || cleanBase.toLowerCase() === 'none') return 'none';
   const cleanDetail = String(detail || '').replace(/\|/g, ' ').trim().slice(0, 36);
   return cleanDetail ? `${cleanBase}|${cleanDetail}` : cleanBase;
 }
@@ -2757,23 +2813,24 @@ function buildMascotPreviewMarkup(rawValue) {
   return `<span class="mascot-option-emoji">${escapeHtml(parsed.token)}</span><span>${escapeHtml(parsed.label)}</span>`;
 }
 
-function setMascotBadgeSelection(value, shouldPersist = false) {
+function setMascotBadgeSelection(value, shouldPersist = false, options = {}) {
   const parsed = parseMascotStatusValue(value || 'gif:happy Online');
   const hiddenInput = document.getElementById('selectMascotStatus');
   const currentEl = document.getElementById('mascotPickerCurrent');
   const detailInput = document.getElementById('inputStatusDetail');
 
-  // Se o usuário trocou o badge no menu (value sem "|"), preserva o detalhe já digitado no campo
-  const hasExplicitDetail = typeof value === 'string' && value.includes('|');
+  // Só preserva o detalhe atual do input quando o usuário troca o badge dentro do mesmo editor;
+  // ao popular/carregar outro perfil (preserveDetail !== true), sempre usa parsed.detail (inclusive vazio).
+  const preserveDetail = Boolean(options && options.preserveDetail);
   const effectiveDetail = parsed.isNone
     ? ''
-    : (hasExplicitDetail ? parsed.detail : (detailInput ? detailInput.value.trim() : parsed.detail));
+    : (preserveDetail && detailInput ? detailInput.value.trim().slice(0, 36) : parsed.detail);
   const composed = composeMascotStatusValue(parsed.baseValue, effectiveDetail);
 
   if (hiddenInput) hiddenInput.value = parsed.baseValue;
   if (currentEl) currentEl.innerHTML = buildMascotPreviewMarkup(parsed.baseValue);
   if (detailInput) {
-    if (hasExplicitDetail || !shouldPersist) {
+    if (!preserveDetail || parsed.isNone) {
       detailInput.value = effectiveDetail;
     }
     detailInput.disabled = parsed.isNone;
@@ -2826,7 +2883,7 @@ function renderMascotBadgePicker() {
       `;
 
       btn.addEventListener('click', () => {
-        setMascotBadgeSelection(item.value, true);
+        setMascotBadgeSelection(item.value, true, { preserveDetail: true });
         closeMascotBadgeDropdown();
       });
 
@@ -2849,6 +2906,34 @@ function renderMascotBadgePicker() {
   setMascotBadgeSelection(appState.profile.mascotStatus || 'gif:happy Online', false);
 }
 
+function applyPlatformDefaultText(platform, isCopyMode) {
+  if (!platform) return;
+  const titleInput = document.getElementById('linkInputTitle');
+  const subtitleInput = document.getElementById('linkInputSubtitle');
+
+  if (titleInput) {
+    const currentTitle = titleInput.value.trim();
+    const prevAutoTitle = titleInput.dataset.autoValue || '';
+    const canReplaceTitle = currentTitle === '' || (prevAutoTitle !== '' && currentTitle === prevAutoTitle);
+    if (canReplaceTitle) {
+      const nextTitle = isCopyMode ? (platform.copyTitle || platform.defaultTitle || '') : (platform.defaultTitle || '');
+      titleInput.value = nextTitle;
+      titleInput.dataset.autoValue = nextTitle;
+    }
+  }
+
+  if (subtitleInput) {
+    const currentSub = subtitleInput.value.trim();
+    const prevAutoSub = subtitleInput.dataset.autoValue || '';
+    const canReplaceSub = currentSub === '' || (prevAutoSub !== '' && currentSub === prevAutoSub);
+    if (canReplaceSub) {
+      const nextSub = !isCopyMode && platform.defaultSubtitle ? platform.defaultSubtitle : '';
+      subtitleInput.value = nextSub;
+      subtitleInput.dataset.autoValue = nextSub;
+    }
+  }
+}
+
 function selectPlatform(platformKey) {
   if (typeof PLATFORM_ICONS === 'undefined' || !PLATFORM_ICONS[platformKey]) return;
 
@@ -2856,7 +2941,6 @@ function selectPlatform(platformKey) {
   const platform = PLATFORM_ICONS[platformKey];
   const isCopyMode = document.getElementById('linkInputType')?.value === 'copy';
   const iconInput = document.getElementById('linkInputIcon');
-  const titleInput = document.getElementById('linkInputTitle');
   const urlInput = document.getElementById('linkInputUrl');
   const copyInput = document.getElementById('linkInputCopyValue');
   const prefixTag = document.getElementById('urlPrefixTag');
@@ -2881,14 +2965,7 @@ function selectPlatform(platformKey) {
     copyInput.placeholder = platform.copyPlaceholder || 'Ex.: UID 701234567, SeuNick#BR1, contato@email.com ou chave Pix';
   }
 
-  if (titleInput && (!titleInput.value || titleInput.value.trim() === '')) {
-    titleInput.value = isCopyMode ? (platform.copyTitle || platform.defaultTitle) : platform.defaultTitle;
-  }
-
-  const subtitleInput = document.getElementById('linkInputSubtitle');
-  if (subtitleInput && !isCopyMode && platform.defaultSubtitle && (!subtitleInput.value || subtitleInput.value.trim() === '')) {
-    subtitleInput.value = platform.defaultSubtitle;
-  }
+  applyPlatformDefaultText(platform, isCopyMode);
 
   document.querySelectorAll('.platform-btn-pick').forEach(b => {
     b.classList.toggle('active', b.dataset.platformKey === platformKey);
@@ -3579,6 +3656,7 @@ function setLinkModalType(type = 'url') {
     if (copyInput && mode === 'copy') {
       copyInput.placeholder = platform.copyPlaceholder || 'Ex.: UID 701234567, SeuNick#BR1, contato@email.com ou chave Pix';
     }
+    applyPlatformDefaultText(platform, mode === 'copy');
     const detectBadge = document.getElementById('platformDetectBadge');
     if (detectBadge) detectBadge.style.display = mode === 'copy' ? 'none' : 'flex';
   }
@@ -3594,6 +3672,10 @@ function openLinkEditModal(linkId = null) {
   if (!modal || !form) return;
 
   form.reset();
+  const titleField = document.getElementById('linkInputTitle');
+  const subtitleField = document.getElementById('linkInputSubtitle');
+  if (titleField) delete titleField.dataset.autoValue;
+  if (subtitleField) delete subtitleField.dataset.autoValue;
   currentSelectedPlatformKey = null;
   hasPendingLinkIconUpload = false;
   setLinkModalType('url');
@@ -3679,6 +3761,22 @@ function setShareModalFeedback(message) {
   }
 }
 
+function buildShareQrCodeUrl(shareUrl, cacheBust = false) {
+  const base = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&format=png&data=${encodeURIComponent(shareUrl)}&margin=16`;
+  return cacheBust ? `${base}&r=${Date.now()}` : base;
+}
+
+function loadShareQrCodeImage(shareUrl, cacheBust = false) {
+  const qrImg = document.getElementById('qrCodeImage');
+  const qrFallback = document.getElementById('qrCodeFallback');
+  if (!qrImg) return;
+
+  delete qrImg.dataset.loadError;
+  qrImg.style.display = 'block';
+  if (qrFallback) qrFallback.style.display = 'none';
+  qrImg.src = buildShareQrCodeUrl(shareUrl, cacheBust);
+}
+
 function downloadShareQrCode() {
   const qrImg = document.getElementById('qrCodeImage');
   const shareUrl = document.getElementById('shareUrlInput')?.value || getPublicPageUrl();
@@ -3686,7 +3784,7 @@ function downloadShareQrCode() {
     ? AuthDB.sanitizeUsername(appState.profile.handle)
     : 'perfil';
   const filename = `aemeath-link-${handle || 'perfil'}-qr.png`;
-  const pngUrl = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&format=png&data=${encodeURIComponent(shareUrl)}&margin=16`;
+  const pngUrl = buildShareQrCodeUrl(shareUrl, false);
 
   const triggerDownload = (href) => {
     const a = document.createElement('a');
@@ -3697,7 +3795,7 @@ function downloadShareQrCode() {
     document.body.removeChild(a);
   };
 
-  if (qrImg && qrImg.complete && qrImg.naturalWidth > 0) {
+  if (qrImg && qrImg.complete && qrImg.naturalWidth > 0 && !qrImg.dataset.loadError) {
     try {
       const canvas = document.createElement('canvas');
       canvas.width = 600;
@@ -3705,7 +3803,7 @@ function downloadShareQrCode() {
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(qrImg, 24, 24, 552, 552);
+      ctx.drawImage(qrImg, 0, 0, 600, 600);
       const dataUrl = canvas.toDataURL('image/png');
       triggerDownload(dataUrl);
       setShareModalFeedback('QR Code PNG baixado com sucesso!');
@@ -3727,18 +3825,15 @@ function openShareModal() {
   const shareUrl = getPublicPageUrl();
   const urlInput = document.getElementById('shareUrlInput');
   const urlDisplay = document.getElementById('shareUrlDisplay');
-  const qrImg = document.getElementById('qrCodeImage');
   const nativeShareBtn = document.getElementById('btnNativeShare');
   const copyLabelEl = document.getElementById('copyShareUrlLabel');
 
   if (urlInput) urlInput.value = shareUrl;
-  if (urlDisplay) urlDisplay.textContent = shareUrl;
+  if (urlDisplay) urlDisplay.value = shareUrl;
   if (copyLabelEl) copyLabelEl.textContent = 'Copiar Link';
   setShareModalFeedback('');
 
-  if (qrImg) {
-    qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&format=png&data=${encodeURIComponent(shareUrl)}&margin=12`;
-  }
+  loadShareQrCodeImage(shareUrl, false);
 
   if (nativeShareBtn) {
     nativeShareBtn.style.display = (typeof navigator !== 'undefined' && typeof navigator.share === 'function')
@@ -4032,6 +4127,24 @@ function initEventHandlers() {
         if (detected) selectPlatform(detected.key);
       }
       updateResolvedPreview();
+    });
+  }
+
+  // Marca campos como editados manualmente quando o usuário digita neles
+  const linkInputTitle = document.getElementById('linkInputTitle');
+  if (linkInputTitle) {
+    linkInputTitle.addEventListener('input', () => {
+      if (linkInputTitle.value.trim() !== (linkInputTitle.dataset.autoValue || '')) {
+        delete linkInputTitle.dataset.autoValue;
+      }
+    });
+  }
+  const linkInputSubtitle = document.getElementById('linkInputSubtitle');
+  if (linkInputSubtitle) {
+    linkInputSubtitle.addEventListener('input', () => {
+      if (linkInputSubtitle.value.trim() !== (linkInputSubtitle.dataset.autoValue || '')) {
+        delete linkInputSubtitle.dataset.autoValue;
+      }
     });
   }
 
@@ -4549,6 +4662,39 @@ function initEventHandlers() {
   const btnDownloadQrCode = document.getElementById('btnDownloadQrCode');
   if (btnDownloadQrCode) {
     btnDownloadQrCode.addEventListener('click', downloadShareQrCode);
+  }
+
+  const qrImgEl = document.getElementById('qrCodeImage');
+  const qrFallbackEl = document.getElementById('qrCodeFallback');
+  if (qrImgEl) {
+    qrImgEl.addEventListener('load', () => {
+      delete qrImgEl.dataset.loadError;
+      qrImgEl.style.display = 'block';
+      if (qrFallbackEl) qrFallbackEl.style.display = 'none';
+    });
+    qrImgEl.addEventListener('error', () => {
+      qrImgEl.dataset.loadError = '1';
+      qrImgEl.style.display = 'none';
+      if (qrFallbackEl) qrFallbackEl.style.display = 'flex';
+      refreshLucideIcons();
+    });
+  }
+
+  const btnRetryQrCode = document.getElementById('btnRetryQrCode');
+  if (btnRetryQrCode) {
+    btnRetryQrCode.addEventListener('click', () => {
+      const shareUrl = document.getElementById('shareUrlInput')?.value || getPublicPageUrl();
+      loadShareQrCodeImage(shareUrl, true);
+    });
+  }
+
+  const shareUrlDisplayEl = document.getElementById('shareUrlDisplay');
+  if (shareUrlDisplayEl) {
+    const selectShareUrl = () => {
+      try { shareUrlDisplayEl.select(); } catch (_) {}
+    };
+    shareUrlDisplayEl.addEventListener('focus', selectShareUrl);
+    shareUrlDisplayEl.addEventListener('click', selectShareUrl);
   }
 
   const btnNativeShare = document.getElementById('btnNativeShare');

@@ -152,14 +152,47 @@ const PLATFORM_ICONS = {
 };
 
 /**
- * Detecta a plataforma a partir de uma URL digitada
+ * Extrai o hostname normalizado (sem www.) de uma URL com ou sem esquema.
+ * Evita falsos positivos por substring em query strings ou domínios parecidos.
+ */
+function extractNormalizedHostname(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed || /\s/.test(trimmed)) return '';
+
+  let candidate = trimmed;
+  if (!/^https?:\/\//i.test(candidate)) {
+    // Só tenta interpretar sem esquema se começar com um formato de domínio válido (ex.: livepix.gg/justyato)
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/|\?|#|$)/i.test(candidate)) {
+      return '';
+    }
+    candidate = `https://${candidate}`;
+  }
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    return parsed.hostname.toLowerCase().replace(/^www\./, '');
+  } catch (_) {
+    return '';
+  }
+}
+
+function hostnameMatchesDomain(hostname, domain) {
+  if (!hostname || !domain) return false;
+  const cleanDomain = domain.toLowerCase().replace(/^www\./, '');
+  return hostname === cleanDomain || hostname.endsWith(`.${cleanDomain}`);
+}
+
+/**
+ * Detecta a plataforma a partir do hostname real de uma URL digitada
  */
 function detectPlatformFromUrl(url) {
-  if (!url || typeof url !== 'string') return null;
-  const lowerUrl = url.toLowerCase().trim();
+  const hostname = extractNormalizedHostname(url);
+  if (!hostname) return null;
 
   for (const [key, platform] of Object.entries(PLATFORM_ICONS)) {
-    if (platform.domains && platform.domains.some(domain => lowerUrl.includes(domain))) {
+    if (platform.domains && platform.domains.some(domain => hostnameMatchesDomain(hostname, domain))) {
       return { key, ...platform };
     }
   }
@@ -175,9 +208,9 @@ function detectPlatformFromUrl(url) {
  * YouTube + "@seucanal" -> "https://youtube.com/@seucanal"
  * YouTube + "/c/seucanal" -> "https://youtube.com/c/seucanal"
  * Twitch + "@seucanal" ou "/seucanal" ou "seucanal" -> "https://twitch.tv/seucanal"
- * X + "@usuario" -> "https://x.com/usuario"
- * Instagram + "meunome" -> "https://instagram.com/meunome"
- * WhatsApp + "11999999999" -> "https://wa.me/5511999999999"
+ * LivePix + "@justyato" ou "justyato" -> "https://livepix.gg/justyato"
+ * LivePix + "livepix.gg/justyato" -> "https://livepix.gg/justyato"
+ * LivePix + "tipa.ai/justyato" -> "https://tipa.ai/justyato"
  */
 function normalizePlatformInput(platformKey, input) {
   if (!input || typeof input !== 'string') return '';
@@ -189,10 +222,29 @@ function normalizePlatformInput(platformKey, input) {
     return str;
   }
 
-  const platform = PLATFORM_ICONS[platformKey ? platformKey.toLowerCase() : ''];
+  const normalizedKey = platformKey ? platformKey.toLowerCase() : '';
+  const platform = PLATFORM_ICONS[normalizedKey];
+
+  // Se o usuário digitou domínio conhecido sem esquema (ex.: livepix.gg/justyato, tipa.ai/justyato, twitch.tv/canal),
+  // apenas adiciona https:// preservando o domínio informado, sem duplicar o prefixo.
+  const typedHostname = extractNormalizedHostname(str);
+  if (typedHostname) {
+    if (platform && Array.isArray(platform.domains) && platform.domains.some(d => hostnameMatchesDomain(typedHostname, d))) {
+      return `https://${str.replace(/^\/+/, '')}`;
+    }
+    if (!platform || normalizedKey === 'website' || normalizedKey === 'shop') {
+      return `https://${str.replace(/^\/+/, '')}`;
+    }
+  }
+
+  // Caso específico do LivePix / Tipa (aceita usuario, @usuario, /usuario, livepix.gg/... e tipa.ai/...)
+  if (normalizedKey === 'livepix') {
+    const clean = str.replace(/^[@/]+/, '');
+    return `https://livepix.gg/${clean}`;
+  }
 
   // Caso específico do YouTube
-  if (platformKey === 'youtube') {
+  if (normalizedKey === 'youtube') {
     if (str.startsWith('/')) {
       return `https://youtube.com${str}`;
     }
@@ -203,37 +255,37 @@ function normalizePlatformInput(platformKey, input) {
   }
 
   // Caso específico da Twitch
-  if (platformKey === 'twitch') {
-    const clean = str.replace(/^[@/]/, '');
+  if (normalizedKey === 'twitch') {
+    const clean = str.replace(/^[@/]+/, '');
     return `https://twitch.tv/${clean}`;
   }
 
   // Caso específico do X / Twitter
-  if (platformKey === 'twitter') {
-    const clean = str.replace(/^[@/]/, '');
+  if (normalizedKey === 'twitter') {
+    const clean = str.replace(/^[@/]+/, '');
     return `https://x.com/${clean}`;
   }
 
   // Caso específico do Instagram
-  if (platformKey === 'instagram') {
-    const clean = str.replace(/^[@/]/, '');
+  if (normalizedKey === 'instagram') {
+    const clean = str.replace(/^[@/]+/, '');
     return `https://instagram.com/${clean}`;
   }
 
   // Caso específico do TikTok
-  if (platformKey === 'tiktok') {
-    const clean = str.replace(/^[@/]/, '');
+  if (normalizedKey === 'tiktok') {
+    const clean = str.replace(/^[@/]+/, '');
     return `https://tiktok.com/@${clean}`;
   }
 
   // Caso específico do GitHub
-  if (platformKey === 'github') {
-    const clean = str.replace(/^[@/]/, '');
+  if (normalizedKey === 'github') {
+    const clean = str.replace(/^[@/]+/, '');
     return `https://github.com/${clean}`;
   }
 
   // Caso específico do WhatsApp
-  if (platformKey === 'whatsapp') {
+  if (normalizedKey === 'whatsapp') {
     const digits = str.replace(/\D/g, '');
     if (digits.length >= 10 && digits.length <= 11 && !digits.startsWith('55')) {
       return `https://wa.me/55${digits}`;
@@ -242,20 +294,20 @@ function normalizePlatformInput(platformKey, input) {
   }
 
   // Caso específico do Telegram
-  if (platformKey === 'telegram') {
-    const clean = str.replace(/^[@/]/, '');
+  if (normalizedKey === 'telegram') {
+    const clean = str.replace(/^[@/]+/, '');
     return `https://t.me/${clean}`;
   }
 
   // Caso específico do LinkedIn
-  if (platformKey === 'linkedin') {
-    const clean = str.replace(/^[@/]/, '').replace(/^in\//, '');
+  if (normalizedKey === 'linkedin') {
+    const clean = str.replace(/^[@/]+/, '').replace(/^in\//, '');
     return `https://linkedin.com/in/${clean}`;
   }
 
   // Caso específico do Discord
-  if (platformKey === 'discord') {
-    const clean = str.replace(/^(https?:\/\/)?(discord\.gg\/)/, '');
+  if (normalizedKey === 'discord') {
+    const clean = str.replace(/^(https?:\/\/)?(www\.)?(discord\.gg\/)/i, '').replace(/^[@/]+/, '');
     return `https://discord.gg/${clean}`;
   }
 
@@ -263,9 +315,6 @@ function normalizePlatformInput(platformKey, input) {
   if (platform && platform.baseUrl) {
     if (str.startsWith('/')) {
       return `${platform.baseUrl.replace(/\/$/, '')}${str}`;
-    }
-    if (str.startsWith('@')) {
-      return `${platform.baseUrl}${str}`;
     }
     return `${platform.baseUrl}${str}`;
   }

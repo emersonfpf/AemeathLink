@@ -33,7 +33,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=38">
+  <link rel="stylesheet" href="/css/style.css?v=39">
 </head>
 <body class="font-style-cyber">
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
@@ -163,15 +163,15 @@
       </section>
 
       <!-- Prévia visual ilustrativa do resultado final (leve, sem carregamento extra pesado) -->
-      <aside class="home-demo-card" aria-label="Exemplo de página criada no Aemeath Link">
+      <aside class="home-demo-card" aria-labelledby="homeDemoHeading">
         <div class="home-demo-topbar">
-          <span class="home-demo-pill"><i data-lucide="sparkles"></i> Exemplo de perfil</span>
+          <span id="homeDemoHeading" class="home-demo-pill"><i data-lucide="sparkles" aria-hidden="true"></i> Exemplo de perfil</span>
           <span class="home-demo-url">aemeath-link.vercel.app/seunome</span>
         </div>
 
         <div class="home-demo-profile">
           <div class="home-demo-avatar-wrap">
-            <img src="/Aemeath/happy.gif" alt="" class="home-demo-avatar" loading="lazy" decoding="async">
+            <img src="/Aemeath/happy.gif" alt="Avatar ilustrativo do perfil de exemplo" class="home-demo-avatar" loading="lazy" decoding="async">
             <span class="home-demo-status">Jogando</span>
           </div>
           <strong class="home-demo-name">Aemeath</strong>
@@ -186,36 +186,36 @@
           <span class="home-demo-orb side"><i data-lucide="message-circle"></i></span>
         </div>
 
-        <div class="home-demo-links" aria-hidden="true">
-          <div class="home-demo-link highlighted">
+        <ul class="home-demo-links" aria-label="Exemplos de cards no perfil">
+          <li class="home-demo-link highlighted">
             <span class="home-demo-link-badge">✦ Destaque</span>
             <div class="home-demo-link-row">
-              <span class="home-demo-link-icon"><i data-lucide="heart"></i></span>
+              <span class="home-demo-link-icon" aria-hidden="true"><i data-lucide="heart"></i></span>
               <div class="home-demo-link-text">
                 <strong>Apoie via LivePix</strong>
                 <span>Mande mensagem na live</span>
               </div>
-              <i data-lucide="arrow-up-right" class="home-demo-link-end"></i>
+              <i data-lucide="arrow-up-right" class="home-demo-link-end" aria-hidden="true"></i>
             </div>
-          </div>
-          <div class="home-demo-link">
+          </li>
+          <li class="home-demo-link">
             <div class="home-demo-link-row">
-              <span class="home-demo-link-icon"><i data-lucide="copy"></i></span>
+              <span class="home-demo-link-icon" aria-hidden="true"><i data-lucide="copy"></i></span>
               <div class="home-demo-link-text">
                 <strong>UID Wuthering Waves</strong>
                 <span>Copiar ID com 1 clique</span>
               </div>
-              <i data-lucide="copy" class="home-demo-link-end"></i>
+              <i data-lucide="copy" class="home-demo-link-end" aria-hidden="true"></i>
             </div>
-          </div>
-          <div class="home-demo-player">
-            <span class="home-demo-player-icon"><i data-lucide="music"></i></span>
+          </li>
+          <li class="home-demo-player">
+            <span class="home-demo-player-icon" aria-hidden="true"><i data-lucide="music"></i></span>
             <div class="home-demo-player-meta">
               <strong>Player compacto Spotify / YouTube</strong>
               <span>Tocando sem interromper</span>
             </div>
-          </div>
-        </div>
+          </li>
+        </ul>
       </aside>
     </div>
 
@@ -236,8 +236,16 @@
         </div>
         <div class="livepix-iframe-box">
           <div id="livepixSkeleton" class="livepix-skeleton" aria-live="polite">
-            <div class="livepix-skeleton-qr"></div>
-            <span>Carregando QR Code LivePix...</span>
+            <div class="livepix-skeleton-qr" id="livepixSkeletonQr"></div>
+            <span id="livepixSkeletonText">Carregando QR Code LivePix...</span>
+            <div id="livepixSlowActions" class="livepix-slow-actions" style="display: none;">
+              <button type="button" id="btnRetryLivepix" class="btn btn-secondary btn-sm">
+                <i data-lucide="refresh-cw"></i> Tentar novamente
+              </button>
+              <a href="https://widget.livepix.gg/embed/65bcffe5-6c41-4031-befc-1118f3904142" target="_blank" rel="noopener noreferrer" class="livepix-external-link">
+                Abrir LivePix em nova aba
+              </a>
+            </div>
           </div>
           <iframe
             id="livepixIframe"
@@ -1166,6 +1174,12 @@
       <div class="modal-body share-modal-body">
         <div class="qr-code-wrapper">
           <img id="qrCodeImage" src="" alt="QR Code do Perfil" class="qr-code-img" crossorigin="anonymous">
+          <div id="qrCodeFallback" class="qr-code-fallback" style="display: none;" role="alert">
+            <span>Não foi possível carregar o QR Code agora.</span>
+            <button type="button" id="btnRetryQrCode" class="btn btn-secondary btn-sm">
+              <i data-lucide="refresh-cw"></i> Tentar novamente
+            </button>
+          </div>
           <p class="qr-caption">Aponte a câmera do celular para abrir instantaneamente</p>
           <button type="button" id="btnDownloadQrCode" class="btn btn-secondary btn-sm share-qr-download-btn">
             <i data-lucide="download"></i> Baixar QR Code (PNG)
@@ -1174,9 +1188,13 @@
 
         <div class="share-url-panel">
           <input type="hidden" id="shareUrlInput">
-          <div class="share-url-display-box" title="Clique para selecionar o endereço completo">
-            <code id="shareUrlDisplay" class="share-url-full">https://aemeath-link.vercel.app/usuario</code>
-          </div>
+          <textarea
+            id="shareUrlDisplay"
+            class="share-url-textarea"
+            readonly
+            rows="2"
+            aria-label="Endereço público completo da página"
+          >https://aemeath-link.vercel.app/usuario</textarea>
           <div class="share-primary-actions">
             <button type="button" id="copyShareUrlBtn" class="btn btn-primary btn-sm">
               <i data-lucide="copy"></i> <span id="copyShareUrlLabel">Copiar Link</span>
@@ -1287,9 +1305,9 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Scripts: Ícones, Configuração Supabase, Auth/DB e Aplicação Principal -->
-  <script src="/js/platform-icons.js?v=29"></script>
+  <script src="/js/platform-icons.js?v=30"></script>
   <script src="/js/supabase-config.js?v=23"></script>
   <script src="/js/auth-db.js?v=29"></script>
-  <script src="/js/app.js?v=41"></script>
+  <script src="/js/app.js?v=42"></script>
 </body>
 </html>
