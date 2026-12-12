@@ -545,10 +545,14 @@ async function bootstrapApp() {
         (!cloudReady && isLocalFallbackMode)
       );
 
-      // Registra visita no histórico do dono com deduplicação por sessão (cooldown de 5 minutos)
+      // Registra visita no histórico do dono com deduplicação por conta/sessão (5 min) e rollback se a RPC falhar
       if (cloudReady && currentSession && !isOwnerViewing && loadedProfile.profile.id) {
-        if (shouldRecordRateLimitedEvent('aemeath_visit_dedup_v1', loadedProfile.profile.id, 5 * 60 * 1000)) {
-          AuthDB.recordProfileVisit(loadedProfile.profile.id);
+        const visitStorageKey = getScopedDedupStorageKey('aemeath_visit_dedup_v1');
+        const targetId = loadedProfile.profile.id;
+        if (shouldRecordRateLimitedEvent(visitStorageKey, targetId, 5 * 60 * 1000)) {
+          AuthDB.recordProfileVisit(targetId).then(ok => {
+            if (!ok) clearRateLimitedEvent(visitStorageKey, targetId);
+          });
         }
       }
 
@@ -1843,6 +1847,13 @@ function renderLinksList(links) {
 
 const CLICK_DEDUP_MS = 30 * 1000;
 
+function getScopedDedupStorageKey(baseKey) {
+  const scope = (currentSession && currentSession.user && currentSession.user.id)
+    ? currentSession.user.id
+    : 'anon';
+  return `${baseKey}:${scope}`;
+}
+
 function shouldRecordRateLimitedEvent(storageKey, entityId, cooldownMs) {
   if (!entityId) return false;
   const now = Date.now();
@@ -1863,6 +1874,24 @@ function shouldRecordRateLimitedEvent(storageKey, entityId, cooldownMs) {
   }
 }
 
+function clearRateLimitedEvent(storageKey, entityId) {
+  if (!storageKey || !entityId) return;
+  try {
+    const raw = sessionStorage.getItem(storageKey);
+    if (!raw) return;
+    const map = JSON.parse(raw);
+    if (entityId in map) {
+      delete map[entityId];
+      sessionStorage.setItem(storageKey, JSON.stringify(map));
+    }
+  } catch (_) {}
+}
+
+/**
+ * Registra clique aproximado em link ativo/não expirado.
+ * Nota interna: além da deduplicação por sessão (30s por link), o backend aplica throttle global
+ * anti-flood de 1s por link (sem armazenar IP/PII), podendo subcontar cliques simultâneos.
+ */
 function registerLinkClick(linkId) {
   const item = (appState.links || []).find(l => l.id === linkId);
   if (!item || item.active === false || isLinkExpired(item)) return false;
@@ -1870,14 +1899,19 @@ function registerLinkClick(linkId) {
   // Evita que auto-cliques do dono no próprio perfil inflem as métricas públicas
   if (isOwnerViewing && isSupabaseConfigured() && currentSession) return false;
 
-  // Deduplicação simples por sessão (30s por link) para evitar cliques duplicados ou spam
-  if (!shouldRecordRateLimitedEvent('aemeath_click_dedup_v1', linkId, CLICK_DEDUP_MS)) {
+  const clickStorageKey = getScopedDedupStorageKey('aemeath_click_dedup_v1');
+  if (!shouldRecordRateLimitedEvent(clickStorageKey, linkId, CLICK_DEDUP_MS)) {
     return false;
   }
 
   item.clicks = (item.clicks || 0) + 1;
   if (isSupabaseConfigured() && isUuid(linkId)) {
-    AuthDB.incrementLinkClick(linkId);
+    AuthDB.incrementLinkClick(linkId).then(ok => {
+      if (!ok) {
+        item.clicks = Math.max(0, (item.clicks || 1) - 1);
+        clearRateLimitedEvent(clickStorageKey, linkId);
+      }
+    });
   } else {
     saveLocalCache();
   }

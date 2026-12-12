@@ -85,7 +85,8 @@ AemeathLink/
 │   ├── v7-username-cooldown-and-auth-display.sql
 │   ├── v8-featured-media-layout.sql # Posição e modo compacto da mídia em destaque
 │   ├── v9-expired-links-rls.sql     # Bloqueio de leitura pública de links expirados via RLS
-│   └── v10-analytics-anti-spam.sql  # Proteção anti-spam e deduplicação em cliques/visitas
+│   ├── v10-analytics-anti-spam.sql  # Proteção anti-spam e deduplicação em cliques/visitas
+│   └── v11-analytics-privacy-hardening.sql # Throttle privado de cliques e bloqueio de escrita direta em profile_visits
 ├── Aemeath/                    # 18 GIFs animados da mascote Aemeath
 └── logo/                       # Wordmark oficial e banner OpenGraph (og:image)
 ```
@@ -101,7 +102,7 @@ AemeathLink/
    ```
 
 2. **Configure o Supabase (para usar sua própria instância):**
-   - Em uma instalação nova, execute `supabase/schema.sql`, `supabase/security-upgrade.sql` e as migrations incrementais (`v2` a `v10`) no **SQL Editor** do seu projeto Supabase (`schema.sql` já traz as colunas v8/v10 e a policy v9 consolidadas; todas as migrations são idempotentes).
+   - Em uma instalação nova, execute `supabase/schema.sql`, `supabase/security-upgrade.sql` e as migrations incrementais (`v2` a `v11`) no **SQL Editor** do seu projeto Supabase (`schema.sql` já traz as colunas, throttle privado e policies consolidadas; todas as migrations são idempotentes).
    - Informe sua `Project URL` e `Publishable Key` em `js/supabase-config.js` *(nunca exponha a Secret Key no frontend)*.
    - Em **Authentication → URL Configuration**, adicione `http://localhost:8085/**` nas *Redirect URLs*.
 

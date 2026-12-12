@@ -4,6 +4,8 @@
 
 const AuthDB = (() => {
   const USERNAME_REGEX = /^[a-z0-9._-]{3,30}$/;
+  const LINK_SELECT_COLUMNS = 'id, profile_id, title, url, subtitle, icon, category, link_type, copy_value, display_mode, expires_at, highlight, active, position, clicks, created_at';
+  const LINK_SELECT_COLUMNS_LEGACY = 'id, profile_id, title, url, subtitle, icon, category, link_type, copy_value, expires_at, highlight, active, position, clicks, created_at';
   const RESERVED_USERNAMES = [
     'admin', 'api', 'app', 'auth', 'css', 'js', 'assets', 'logo', 'wallpaper', 'supabase',
     'login', 'signup', 'register', 'logout', 'settings', 'dashboard',
@@ -307,7 +309,7 @@ const AuthDB = (() => {
 
     const { data: links, error: linksErr } = await client
       .from('links')
-      .select('*')
+      .select(LINK_SELECT_COLUMNS)
       .eq('profile_id', profile.id)
       .order('position', { ascending: true });
 
@@ -372,7 +374,7 @@ const AuthDB = (() => {
 
     const { data: links } = await client
       .from('links')
-      .select('*')
+      .select(LINK_SELECT_COLUMNS)
       .eq('profile_id', userId)
       .order('position', { ascending: true });
 
@@ -485,7 +487,7 @@ const AuthDB = (() => {
     let { data, error } = await client
       .from('links')
       .insert(basePayload)
-      .select()
+      .select(LINK_SELECT_COLUMNS)
       .single();
 
     if (error && isMissingDisplayModeColumnError(error)) {
@@ -494,7 +496,7 @@ const AuthDB = (() => {
       }
       const fallbackPayload = { ...basePayload };
       delete fallbackPayload.display_mode;
-      const retry = await client.from('links').insert(fallbackPayload).select().single();
+      const retry = await client.from('links').insert(fallbackPayload).select(LINK_SELECT_COLUMNS_LEGACY).single();
       data = retry.data;
       error = retry.error;
     }
@@ -526,7 +528,7 @@ const AuthDB = (() => {
       .from('links')
       .update(basePayload)
       .eq('id', linkId)
-      .select()
+      .select(LINK_SELECT_COLUMNS)
       .single();
 
     if (error && isMissingDisplayModeColumnError(error)) {
@@ -535,7 +537,7 @@ const AuthDB = (() => {
       }
       const fallbackPayload = { ...basePayload };
       delete fallbackPayload.display_mode;
-      const retry = await client.from('links').update(fallbackPayload).eq('id', linkId).select().single();
+      const retry = await client.from('links').update(fallbackPayload).eq('id', linkId).select(LINK_SELECT_COLUMNS_LEGACY).single();
       data = retry.data;
       error = retry.error;
     }
@@ -564,11 +566,17 @@ const AuthDB = (() => {
 
   async function incrementLinkClick(linkId) {
     const client = getSupabaseClient();
-    if (!client || !linkId) return;
+    if (!client || !linkId) return false;
     try {
-      await client.rpc('increment_link_click', { link_uuid: linkId });
+      const { error } = await client.rpc('increment_link_click', { link_uuid: linkId });
+      if (error) {
+        console.warn('Falha silenciosa ao registrar clique:', error);
+        return false;
+      }
+      return true;
     } catch (err) {
       console.warn('Falha silenciosa ao registrar clique:', err);
+      return false;
     }
   }
 
@@ -576,11 +584,17 @@ const AuthDB = (() => {
 
   async function recordProfileVisit(targetProfileId) {
     const client = getSupabaseClient();
-    if (!client || !targetProfileId) return;
+    if (!client || !targetProfileId) return false;
     try {
-      await client.rpc('record_profile_visit', { target_profile_id: targetProfileId });
+      const { error } = await client.rpc('record_profile_visit', { target_profile_id: targetProfileId });
+      if (error) {
+        console.warn('Falha silenciosa ao registrar visita:', error);
+        return false;
+      }
+      return true;
     } catch (err) {
       console.warn('Falha silenciosa ao registrar visita:', err);
+      return false;
     }
   }
 

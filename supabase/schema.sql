@@ -54,7 +54,6 @@ create table if not exists public.links (
   active boolean not null default true,
   position integer not null default 0,
   clicks integer not null default 0,
-  last_click_at timestamptz,
   created_at timestamptz not null default now(),
   constraint links_display_mode_check check (display_mode in ('list', 'carousel'))
 );
@@ -130,27 +129,56 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- 6. FUNÇÃO RPC PÚBLICA PARA CONTAR CLIQUES COM SEGURANÇA
+-- 6. THROTTLE PRIVADO E FUNÇÃO RPC PÚBLICA PARA CONTAR CLIQUES COM SEGURANÇA
+-- Nota interna: o throttle global de 1s por link é anti-flood (sem IP/PII), logo a métrica de cliques é aproximada.
+create schema if not exists admin;
+revoke all on schema admin from public, anon, authenticated;
+
+create table if not exists admin.link_click_throttle (
+  link_id uuid primary key references public.links(id) on delete cascade,
+  last_click_at timestamptz not null default now()
+);
+revoke all on table admin.link_click_throttle from public, anon, authenticated;
+
 create or replace function public.increment_link_click(link_uuid uuid)
 returns void
 language plpgsql
-security definer set search_path = public
+security definer set search_path = public, admin
 as $$
 declare
   uid uuid := auth.uid();
+  v_allowed boolean := false;
 begin
   if link_uuid is null then
     return;
   end if;
 
-  update public.links
-  set clicks = clicks + 1,
-      last_click_at = now()
-  where id = link_uuid
-    and active = true
-    and (expires_at is null or expires_at > now())
-    and (uid is null or uid <> profile_id)
-    and (last_click_at is null or last_click_at < now() - interval '1 second');
+  if not exists (
+    select 1
+    from public.links
+    where id = link_uuid
+      and active = true
+      and (expires_at is null or expires_at > now())
+      and (uid is null or uid <> profile_id)
+  ) then
+    return;
+  end if;
+
+  insert into admin.link_click_throttle (link_id, last_click_at)
+  values (link_uuid, now())
+  on conflict (link_id) do update
+    set last_click_at = now()
+    where admin.link_click_throttle.last_click_at < now() - interval '1 second'
+  returning true into v_allowed;
+
+  if coalesce(v_allowed, false) then
+    update public.links
+    set clicks = clicks + 1
+    where id = link_uuid
+      and active = true
+      and (expires_at is null or expires_at > now())
+      and (uid is null or uid <> profile_id);
+  end if;
 end;
 $$;
 
