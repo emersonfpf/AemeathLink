@@ -271,18 +271,18 @@
   --card-border: rgba(192, 132, 252, 0.34);
   --text-main: #2a1830;
   --text-muted: #5d4568;
-  --text-subtle: #8b7296;
+  --text-subtle: #6f557a;
 
   --link-bg: #ffffff;
   --link-border: #f3d6f8;
   --link-text: #2a1830;
   --link-subtitle: #6d5578;
   --link-hover-bg: linear-gradient(135deg, #fdf2f8, #f5f3ff);
-  --link-hover-border: #db2777;
+  --link-hover-border: #be185d;
 
-  --accent-color: #db2777;
-  --accent-gradient: linear-gradient(135deg, #ec4899, #a855f7);
-  --accent-glow: rgba(219, 39, 119, 0.24);
+  --accent-color: #be185d;
+  --accent-gradient: linear-gradient(135deg, #be185d, #7e22ce);
+  --accent-glow: rgba(190, 24, 93, 0.26);
 
   --highlight-bg: linear-gradient(135deg, #fdf2f8, #ede9fe);
   --highlight-border: #a855f7;
@@ -341,18 +341,18 @@
   --card-border: rgba(129, 140, 248, 0.38);
   --text-main: #181c36;
   --text-muted: #475569;
-  --text-subtle: #64748b;
+  --text-subtle: #526075;
 
   --link-bg: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
   --link-border: #cbd5e1;
   --link-text: #181c36;
   --link-subtitle: #475569;
   --link-hover-bg: linear-gradient(135deg, #e0f2fe, #ede9fe);
-  --link-hover-border: #6366f1;
+  --link-hover-border: #4338ca;
 
-  --accent-color: #4f46e5;
-  --accent-gradient: linear-gradient(135deg, #0ea5e9, #6366f1, #a855f7);
-  --accent-glow: rgba(99, 102, 241, 0.26);
+  --accent-color: #4338ca;
+  --accent-gradient: linear-gradient(135deg, #0369a1, #4338ca, #7e22ce);
+  --accent-glow: rgba(67, 56, 202, 0.26);
 
   --highlight-bg: linear-gradient(135deg, #e0f2fe, #ede9fe);
   --highlight-border: #38bdf8;
@@ -376,18 +376,18 @@
   --card-border: rgba(154, 91, 44, 0.26);
   --text-main: #2d1e15;
   --text-muted: #664a37;
-  --text-subtle: #8c705b;
+  --text-subtle: #735743;
 
   --link-bg: #fffdf9;
   --link-border: #e5d5c3;
   --link-text: #2d1e15;
   --link-subtitle: #6b4f3b;
   --link-hover-bg: #f5eadb;
-  --link-hover-border: #9a5b2c;
+  --link-hover-border: #8f4b1d;
 
-  --accent-color: #9a5b2c;
-  --accent-gradient: linear-gradient(135deg, #b8733b, #8f5427);
-  --accent-glow: rgba(154, 91, 44, 0.22);
+  --accent-color: #8f4b1d;
+  --accent-gradient: linear-gradient(135deg, #9a5220, #6f3b16);
+  --accent-glow: rgba(143, 75, 29, 0.24);
 
   --highlight-bg: linear-gradient(135deg, #f3ece1, #e8efe9);
   --highlight-border: #5c7c63;
@@ -2026,6 +2026,21 @@ input:checked + .slider {
 
 input:checked + .slider:before {
   transform: translateX(20px);
+}
+
+[data-theme-mode="light"] .slider {
+  background-color: rgba(15, 23, 42, 0.24);
+}
+
+.switch-control input:focus-visible + .slider {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--accent-glow);
+}
+
+.compact-toggle-pill:has(input:focus-visible) {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 2px var(--accent-glow);
 }
 
 .checkbox-card {

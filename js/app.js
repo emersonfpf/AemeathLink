@@ -156,6 +156,7 @@ function setActiveView(viewName) {
     document.documentElement.style.removeProperty('--card-alpha');
     stopBgEffectAnimation();
     document.documentElement.setAttribute('data-theme', 'cyber-neon');
+    document.documentElement.setAttribute('data-theme-mode', 'dark');
     if (viewName === 'auth') {
       applyAuthScreenWallpaper();
       const livepixIframe = document.getElementById('livepixIframe');
