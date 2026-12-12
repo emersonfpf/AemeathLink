@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Aemeath Link</title>
   <meta name="description" content="Aemeath Link — Centralize seus links, redes e GIFs com estética anime waifu tech e alta performance.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://aemeath-link.vercel.app/">
   <meta name="theme-color" content="#06b6d4">
 
   <!-- OpenGraph / Discord / WhatsApp / X Social Preview -->
@@ -33,7 +35,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=39">
+  <link rel="stylesheet" href="/css/style.css?v=40">
 </head>
 <body class="font-style-cyber">
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
@@ -82,11 +84,20 @@
     </div>
   </header>
 
-  <!-- Tela de Carregamento Inicial -->
-  <div id="loadingView" class="state-screen" style="display: flex;">
-    <img src="/Aemeath/keyboard.gif" alt="Aemeath carregando" class="mascot-hero-gif">
-    <div class="loading-spinner"></div>
-    <p class="loading-text">Carregando <strong>Aemeath Link</strong>...</p>
+  <!-- Carregamento Progressivo com Skeleton do Cartão (evita tela cheia escura com flash) -->
+  <div id="loadingView" class="state-screen loading-skeleton-wrapper" style="display: flex;" role="status" aria-live="polite">
+    <span class="sr-only">Carregando página do Aemeath Link...</span>
+    <div class="loading-skeleton-card" aria-hidden="true">
+      <div class="skeleton-avatar skeleton-shimmer"></div>
+      <div class="skeleton-line skeleton-line-lg skeleton-shimmer"></div>
+      <div class="skeleton-line skeleton-line-sm skeleton-shimmer"></div>
+      <div class="skeleton-line skeleton-line-md skeleton-shimmer"></div>
+      <div class="skeleton-links">
+        <div class="skeleton-pill skeleton-shimmer"></div>
+        <div class="skeleton-pill skeleton-shimmer"></div>
+        <div class="skeleton-pill skeleton-shimmer"></div>
+      </div>
+    </div>
   </div>
 
   <!-- ============================================== -->
@@ -165,7 +176,7 @@
       <!-- Prévia visual ilustrativa do resultado final (leve, sem carregamento extra pesado) -->
       <aside class="home-demo-card" aria-labelledby="homeDemoHeading">
         <div class="home-demo-topbar">
-          <span id="homeDemoHeading" class="home-demo-pill"><i data-lucide="sparkles" aria-hidden="true"></i> Exemplo de perfil</span>
+          <h2 id="homeDemoHeading" class="home-demo-pill"><i data-lucide="sparkles" aria-hidden="true"></i> Exemplo de perfil</h2>
           <span class="home-demo-url">aemeath-link.vercel.app/seunome</span>
         </div>
 
@@ -278,6 +289,14 @@
         <div id="notFoundSuggestionsList" class="not-found-suggestions-list"></div>
       </div>
       <p>Esse endereço ainda está livre no <strong>Aemeath Link</strong>! Quer garantir esse nome para você?</p>
+      <div class="not-found-help-box" aria-label="O que você pode fazer">
+        <strong class="not-found-help-title">O que você pode fazer agora:</strong>
+        <ul class="not-found-help-list">
+          <li>Confira se o <strong>@usuário</strong> foi digitado corretamente (sem espaços ou símbolos extras).</li>
+          <li>Volte para a página inicial para conhecer o Aemeath Link.</li>
+          <li>Crie sua própria página grátis e reivindique este endereço se estiver disponível.</li>
+        </ul>
+      </div>
       <div class="not-found-actions">
         <button type="button" id="btnClaimUsername" class="btn btn-primary full-width">
           <i data-lucide="sparkles"></i> Reivindicar este @usuário
@@ -301,9 +320,9 @@
             <div id="avatarFallback" class="avatar-fallback"></div>
           </div>
           <!-- Mascote / Badge de Status Anime no Canto -->
-          <div class="mascot-status-badge" id="mascotBadge" title="Status atual">
-            <span class="badge-emoji" id="mascotBadgeEmoji">🌸</span>
-            <span class="badge-label" id="mascotBadgeLabel">Online</span>
+          <div class="mascot-status-badge" id="mascotBadge" role="status" title="Status atual" aria-label="Status: Online">
+            <span class="badge-emoji" id="mascotBadgeEmoji" aria-hidden="true">🌸</span>
+            <span class="badge-label" id="mascotBadgeLabel" aria-hidden="true">Online</span>
           </div>
         </div>
 
@@ -312,7 +331,7 @@
             <h1 id="profileName" class="profile-name">Seu Nome Aqui</h1>
           </div>
           <p id="profileHandle" class="profile-handle">@seulink</p>
-          <p id="profileStatusDetail" class="profile-status-detail" style="display: none;"></p>
+          <p id="profileStatusDetail" class="profile-status-detail" aria-hidden="true" style="display: none;"></p>
           <p id="profileBio" class="profile-bio">Bem-vindo(a) ao meu cantinho oficial de links e conteúdos!</p>
         </div>
       </section>
@@ -1305,9 +1324,9 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Scripts: Ícones, Configuração Supabase, Auth/DB e Aplicação Principal -->
-  <script src="/js/platform-icons.js?v=30"></script>
+  <script src="/js/platform-icons.js?v=31"></script>
   <script src="/js/supabase-config.js?v=23"></script>
-  <script src="/js/auth-db.js?v=29"></script>
-  <script src="/js/app.js?v=42"></script>
+  <script src="/js/auth-db.js?v=30"></script>
+  <script src="/js/app.js?v=43"></script>
 </body>
 </html>

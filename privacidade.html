@@ -4,6 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Política de Privacidade | Aemeath Link</title>
+  <meta name="description" content="Saiba como o Aemeath Link coleta, usa e protege seus dados de autenticação OAuth, perfil público, contagem de cliques e visitantes recentes.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://aemeath-link.vercel.app/privacidade.html">
+  <meta name="theme-color" content="#06b6d4">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://aemeath-link.vercel.app/privacidade.html">
+  <meta property="og:title" content="Política de Privacidade | Aemeath Link">
+  <meta property="og:description" content="Transparência sobre dados de login OAuth, perfil público, métricas de cliques e exclusão de conta no Aemeath Link.">
+  <meta property="og:image" content="https://aemeath-link.vercel.app/logo/aemeath-og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/gif" href="/Aemeath/happy.gif">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -136,18 +146,20 @@
     <ul>
       <li><strong>Dados de autenticação:</strong> endereço de e-mail, nome exibido e foto de perfil pública fornecidos ao entrar via <strong>Google</strong>, <strong>Discord</strong>, <strong>Twitch</strong> ou <strong>GitHub</strong> (escopos básicos: perfil e e-mail).</li>
       <li><strong>Dados do seu perfil público:</strong> nome de usuário escolhido, biografia, links adicionados, tema visual e mídias (imagens/GIFs) enviadas voluntariamente por você.</li>
+      <li><strong>Métricas básicas de uso:</strong> contagem agregada e anônima de cliques por link (sem armazenar endereço IP ou dados pessoais de visitantes anônimos) e registro de visita recente quando um usuário <em>autenticado</em> acessa outro perfil público (apenas identificador do perfil visitante e data/hora).</li>
     </ul>
 
     <h2>2. Como utilizamos esses dados</h2>
     <ul>
       <li>Autenticar sua conta e permitir a vinculação opcional de múltiplos provedores de login (Google, Discord, Twitch e GitHub).</li>
       <li>Exibir sua página pública de links no endereço exclusivo escolhido por você.</li>
+      <li>Exibir ao dono da página o total de cliques nos próprios links e o histórico de visitantes recentes com conta (com deduplicação e proteção anti-spam).</li>
       <li>Enviar comunicações essenciais sobre sua conta, segurança ou funcionamento do serviço, quando aplicável.</li>
     </ul>
     <p style="margin-top: 8px;">Não vendemos, alugamos nem compartilhamos seus dados pessoais com terceiros para fins publicitários.</p>
 
-    <h2>3. Armazenamento e segurança</h2>
-    <p>Os dados e arquivos enviados são armazenados com infraestrutura da <strong>Supabase</strong> protegida por criptografia em trânsito (HTTPS/TLS) e políticas de isolamento por usuário (Row Level Security). Imagens antigas de avatar, wallpaper ou ícones substituídas por você são removidas automaticamente do armazenamento.</p>
+    <h2>3. Armazenamento, retenção e segurança</h2>
+    <p>Os dados e arquivos enviados são armazenados com infraestrutura da <strong>Supabase</strong> protegida por criptografia em trânsito (HTTPS/TLS) e políticas de isolamento por usuário (Row Level Security). Imagens antigas de avatar, wallpaper ou ícones substituídas por você são removidas automaticamente do armazenamento. O histórico de visitantes recentes fica limitado às visitas mais recentes e pode ser limpo pelo dono da conta a qualquer momento na aba <strong>Conta</strong>; todos os dados, cliques e registros de visitas são removidos permanentemente ao excluir a conta.</p>
 
     <h2>4. Seus direitos e exclusão de conta (LGPD)</h2>
     <p>Você pode editar seus dados ou <strong>excluir permanentemente sua conta</strong>, perfil, links e mídias a qualquer momento dentro do painel do usuário (aba <strong>Conta ➔ Excluir Conta</strong>).</p>

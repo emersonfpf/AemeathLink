@@ -125,7 +125,17 @@ const PLATFORM_ICONS = {
   shop: {
     name: 'Loja',
     svg: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>`,
-    domains: ['shopify.com', 'mercadolivre.com', 'shopee.com', 'amazon.com', 'hotmart.com', 'kiwify.com'],
+    domains: [
+      'shopify.com',
+      'mercadolivre.com.br',
+      'mercadolivre.com',
+      'shopee.com.br',
+      'shopee.com',
+      'amazon.com.br',
+      'amazon.com',
+      'hotmart.com',
+      'kiwify.com'
+    ],
     baseUrl: 'https://',
     placeholder: 'Link da sua loja ou produto',
     defaultTitle: 'Conheça Minha Loja'
@@ -225,14 +235,18 @@ function normalizePlatformInput(platformKey, input) {
   const normalizedKey = platformKey ? platformKey.toLowerCase() : '';
   const platform = PLATFORM_ICONS[normalizedKey];
 
-  // Se o usuário digitou domínio conhecido sem esquema (ex.: livepix.gg/justyato, tipa.ai/justyato, twitch.tv/canal),
-  // apenas adiciona https:// preservando o domínio informado, sem duplicar o prefixo.
+  // Se o usuário digitou domínio conhecido sem esquema (ex.: livepix.gg/justyato, tipa.ai/justyato, youtube.com/@canal),
+  // preserva o domínio informado adicionando https://, evitando duplicação mesmo que outra plataforma esteja selecionada.
   const typedHostname = extractNormalizedHostname(str);
   if (typedHostname) {
-    if (platform && Array.isArray(platform.domains) && platform.domains.some(d => hostnameMatchesDomain(typedHostname, d))) {
-      return `https://${str.replace(/^\/+/, '')}`;
-    }
-    if (!platform || normalizedKey === 'website' || normalizedKey === 'shop') {
+    const detectedOther = detectPlatformFromUrl(str);
+    if (
+      detectedOther ||
+      (platform && Array.isArray(platform.domains) && platform.domains.some(d => hostnameMatchesDomain(typedHostname, d))) ||
+      !platform ||
+      normalizedKey === 'website' ||
+      normalizedKey === 'shop'
+    ) {
       return `https://${str.replace(/^\/+/, '')}`;
     }
   }

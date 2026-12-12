@@ -545,9 +545,11 @@ async function bootstrapApp() {
         (!cloudReady && isLocalFallbackMode)
       );
 
-      // Registra visita no histórico do dono caso o visitante esteja logado em outra conta
+      // Registra visita no histórico do dono com deduplicação por sessão (cooldown de 5 minutos)
       if (cloudReady && currentSession && !isOwnerViewing && loadedProfile.profile.id) {
-        AuthDB.recordProfileVisit(loadedProfile.profile.id);
+        if (shouldRecordRateLimitedEvent('aemeath_visit_dedup_v1', loadedProfile.profile.id, 5 * 60 * 1000)) {
+          AuthDB.recordProfileVisit(loadedProfile.profile.id);
+        }
       }
 
       applyVisualSettingsOnly();
@@ -979,9 +981,11 @@ function renderPublicView() {
         mascotBadgeEmoji.textContent = parsedStatus.token;
       }
       if (mascotBadgeLabel) mascotBadgeLabel.textContent = parsedStatus.label;
-      mascotBadge.title = parsedStatus.detail
-        ? `${parsedStatus.label}: ${parsedStatus.detail}`
+      const fullStatusLabel = parsedStatus.detail
+        ? `${parsedStatus.label} — ${parsedStatus.detail}`
         : parsedStatus.label;
+      mascotBadge.title = fullStatusLabel;
+      mascotBadge.setAttribute('aria-label', `Status: ${fullStatusLabel}`);
 
       if (profileStatusDetailEl) {
         if (parsedStatus.detail) {
@@ -994,6 +998,7 @@ function renderPublicView() {
       }
     } else {
       mascotBadge.style.display = 'none';
+      mascotBadge.removeAttribute('aria-label');
       if (profileStatusDetailEl) {
         profileStatusDetailEl.textContent = '';
         profileStatusDetailEl.style.display = 'none';
@@ -1003,6 +1008,11 @@ function renderPublicView() {
 
   const initials = getInitials(profile.name || profile.handle || 'AL');
   if (avatarFallbackEl) avatarFallbackEl.textContent = initials;
+
+  const avatarOwnerLabel = (profile.name && profile.name.trim()) || (profile.handle && profile.handle.replace(/^@/, '')) || '';
+  if (profileAvatarEl) {
+    profileAvatarEl.alt = avatarOwnerLabel ? `Avatar de ${avatarOwnerLabel}` : 'Avatar do perfil';
+  }
 
   const safeAvatar = sanitizeImageUrl(profile.avatarUrl);
   if (safeAvatar) {
@@ -1831,16 +1841,47 @@ function renderLinksList(links) {
   refreshLucideIcons();
 }
 
+const CLICK_DEDUP_MS = 30 * 1000;
+
+function shouldRecordRateLimitedEvent(storageKey, entityId, cooldownMs) {
+  if (!entityId) return false;
+  const now = Date.now();
+  try {
+    const raw = sessionStorage.getItem(storageKey);
+    const map = raw ? JSON.parse(raw) : {};
+    const lastTs = Number(map[entityId] || 0);
+    if (lastTs && now - lastTs < cooldownMs) {
+      return false;
+    }
+    map[entityId] = now;
+    // Mantém o mapa compacto no sessionStorage
+    const entries = Object.entries(map).filter(([, ts]) => now - Number(ts) < Math.max(cooldownMs * 2, 10 * 60 * 1000));
+    sessionStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(entries.slice(-50))));
+    return true;
+  } catch (_) {
+    return true;
+  }
+}
+
 function registerLinkClick(linkId) {
   const item = (appState.links || []).find(l => l.id === linkId);
-  if (item) {
-    item.clicks = (item.clicks || 0) + 1;
-    if (isSupabaseConfigured() && isUuid(linkId)) {
-      AuthDB.incrementLinkClick(linkId);
-    } else {
-      saveLocalCache();
-    }
+  if (!item || item.active === false || isLinkExpired(item)) return false;
+
+  // Evita que auto-cliques do dono no próprio perfil inflem as métricas públicas
+  if (isOwnerViewing && isSupabaseConfigured() && currentSession) return false;
+
+  // Deduplicação simples por sessão (30s por link) para evitar cliques duplicados ou spam
+  if (!shouldRecordRateLimitedEvent('aemeath_click_dedup_v1', linkId, CLICK_DEDUP_MS)) {
+    return false;
   }
+
+  item.clicks = (item.clicks || 0) + 1;
+  if (isSupabaseConfigured() && isUuid(linkId)) {
+    AuthDB.incrementLinkClick(linkId);
+  } else {
+    saveLocalCache();
+  }
+  return true;
 }
 
 function isUuid(str) {

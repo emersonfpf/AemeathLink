@@ -54,6 +54,7 @@ create table if not exists public.links (
   active boolean not null default true,
   position integer not null default 0,
   clicks integer not null default 0,
+  last_click_at timestamptz,
   created_at timestamptz not null default now(),
   constraint links_display_mode_check check (display_mode in ('list', 'carousel'))
 );
@@ -135,12 +136,21 @@ returns void
 language plpgsql
 security definer set search_path = public
 as $$
+declare
+  uid uuid := auth.uid();
 begin
+  if link_uuid is null then
+    return;
+  end if;
+
   update public.links
-  set clicks = clicks + 1
+  set clicks = clicks + 1,
+      last_click_at = now()
   where id = link_uuid
     and active = true
-    and (expires_at is null or expires_at > now());
+    and (expires_at is null or expires_at > now())
+    and (uid is null or uid <> profile_id)
+    and (last_click_at is null or last_click_at < now() - interval '1 second');
 end;
 $$;
 
