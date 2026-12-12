@@ -188,7 +188,7 @@ const AuthDB = (() => {
     };
   }
 
-  /* ======================== AUTENTICAÇÃO (OAUTH GOOGLE & DISCORD) ======================== */
+  /* ======================== AUTENTICAÇÃO (OAUTH: GOOGLE, DISCORD, TWITCH E GITHUB) ======================== */
 
   async function signInWithOAuth(provider) {
     const client = getSupabaseClient();
@@ -241,7 +241,7 @@ const AuthDB = (() => {
   }
 
   /**
-   * Lista todas as identidades/provedores vinculados à conta atual (email, google, discord)
+   * Lista todas as identidades/provedores vinculados à conta atual (google, discord, twitch, github e eventual identidade legada)
    */
   async function getUserIdentities() {
     const client = getSupabaseClient();

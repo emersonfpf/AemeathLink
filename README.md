@@ -43,8 +43,8 @@ O **Aemeath Link** é uma aplicação web de página de links (*link-in-bio*) de
 - **Compartilhamento Rápido:** modal com QR Code gerado automaticamente, cópia do link público e botões diretos para WhatsApp, X, LinkedIn e Telegram.
 
 ### Contas & Segurança
-- **Autenticação Completa (PKCE):** login e cadastro com E-mail/Senha, **Google** e **Discord**, além de vinculação de múltiplas contas no mesmo perfil.
-- **Gerenciamento de Conta:** redefinição e alteração de senha, validação de nome de usuário único em tempo real e exclusão permanente de conta.
+- **Autenticação OAuth (PKCE):** entrada e criação de conta com **Google**, **Discord**, **Twitch** e **GitHub**, além de vinculação de múltiplas contas no mesmo perfil.
+- **Gerenciamento de Conta:** validação de nome de usuário único em tempo real, vinculação/desvinculação de provedores OAuth e exclusão permanente de conta.
 - **Proteção de Dados:** políticas de **Row Level Security (RLS)** no banco e Storage por usuário, sanitização contra XSS e injeção de protocolos (`javascript:`, `data:image/svg+xml`) e headers de segurança HTTP configurados na Vercel (`HSTS`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`).
 
 ---
@@ -56,7 +56,7 @@ O **Aemeath Link** é uma aplicação web de página de links (*link-in-bio*) de
 | **Frontend** | HTML5, CSS3 (Custom Properties & Responsive Layout), Vanilla JavaScript |
 | **Ícones & Tipografia** | Lucide Icons, SVGs vetoriais de plataformas, Plus Jakarta Sans, Orbitron & Inter |
 | **Backend & Banco** | Supabase (PostgreSQL + RLS + RPCs) |
-| **Autenticação & Storage** | Supabase Auth (Email, Google & Discord OAuth) e Supabase Storage |
+| **Autenticação & Storage** | Supabase Auth (Google, Discord, Twitch e GitHub OAuth) e Supabase Storage |
 | **Hospedagem** | Vercel (SPA Rewrites & Security Headers) |
 
 ---

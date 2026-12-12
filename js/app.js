@@ -1,6 +1,6 @@
 /**
  * AEMEATH LINK — APLICAÇÃO PRINCIPAL
- * Sistema de Contas (Supabase Auth: Email/Senha, Google, Discord),
+ * Sistema de Contas (Supabase Auth OAuth: Google, Discord, Twitch e GitHub),
  * Banco de Dados PostgreSQL, Storage para GIFs/Imagens,
  * Roteamento /@usuario e ?u=usuario, Painel Lateral em Tempo Real.
  */
@@ -628,7 +628,7 @@ function refreshLucideIcons() {
 }
 
 /* ========================================================
-   EVENTOS DE AUTENTICAÇÃO (OAUTH GOOGLE & DISCORD — SEM SENHAS)
+   EVENTOS DE AUTENTICAÇÃO (OAUTH: GOOGLE, DISCORD, TWITCH E GITHUB)
    ======================================================== */
 function initAuthHandlers() {
   // Botão Testar Modo Local (caso Supabase ainda não esteja configurado)
@@ -793,12 +793,7 @@ function closeLogoutConfirmModal() {
 
 function translateAuthError(err) {
   const msg = (err && err.message) ? err.message : 'Ocorreu um erro na autenticação.';
-  if (msg.includes('Invalid login credentials')) return 'E-mail ou senha incorretos.';
-  if (msg.includes('User already registered')) return 'Este e-mail já está cadastrado.';
-  if (msg.includes('Email not confirmed')) return 'Confirme seu e-mail antes de entrar.';
-  if (msg.includes('Password should be at least') || msg.includes('Password should contain')) {
-    return 'A senha precisa ter no mínimo 8 caracteres, incluindo letras, números e caractere especial.';
-  }
+  if (msg.includes('User already registered')) return 'Este e-mail já está associado a outra conta.';
   if (msg.toLowerCase().includes('manual linking is disabled')) {
     return 'Ative "Enable manual linking" no Supabase (Authentication -> Sign In / Providers) para vincular contas.';
   }
@@ -2996,7 +2991,7 @@ async function renderRecentVisitors() {
 }
 
 /**
- * Renderiza os provedores vinculados (Google, Discord, E-mail) e permite conectar/desconectar na mesma conta
+ * Renderiza os provedores vinculados (Google, Discord, Twitch e GitHub) e permite conectar/desconectar na mesma conta
  */
 async function renderConnectedAccounts() {
   const box = document.getElementById('connectedAccountsBox');

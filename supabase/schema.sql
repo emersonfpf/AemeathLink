@@ -76,7 +76,7 @@ create trigger trg_profiles_updated_at
   before update on public.profiles
   for each row execute function public.set_updated_at();
 
--- 5. TRIGGER AUTOMÁTICO AO CRIAR CONTA (Email/Senha, Google ou Discord)
+-- 5. TRIGGER AUTOMÁTICO AO CRIAR CONTA (OAuth: Google, Discord, Twitch ou GitHub)
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
