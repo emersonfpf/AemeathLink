@@ -75,8 +75,16 @@ AemeathLink/
 │   ├── platform-icons.js       # SVGs de plataformas, normalizador de URLs e stickers Aemeath
 │   └── supabase-config.js      # Inicialização do cliente Supabase (PKCE)
 ├── supabase/
-│   ├── schema.sql              # Tabelas, triggers, RLS, RPCs e bucket de mídia
-│   └── security-upgrade.sql    # Hardening de constraints, limites e bloqueio de SVG
+│   ├── schema.sql              # Schema consolidado (tabelas, triggers, RLS, RPCs e bucket)
+│   ├── security-upgrade.sql    # Hardening de constraints, limites e bloqueio de SVG
+│   ├── v2-features-upgrade.sql # Efeitos, mídia em destaque, copiar ao clicar e expiração
+│   ├── v3-carousel-upgrade.sql # Modo carrossel 3D por link
+│   ├── v4-default-cyber-font.sql
+│   ├── v5-security-hardening.sql
+│   ├── v6-rls-storage-hardening.sql
+│   ├── v7-username-cooldown-and-auth-display.sql
+│   ├── v8-featured-media-layout.sql # Posição e modo compacto da mídia em destaque
+│   └── v9-expired-links-rls.sql     # Bloqueio de leitura pública de links expirados via RLS
 ├── Aemeath/                    # 18 GIFs animados da mascote Aemeath
 └── logo/                       # Wordmark oficial e banner OpenGraph (og:image)
 ```
@@ -92,7 +100,7 @@ AemeathLink/
    ```
 
 2. **Configure o Supabase (para usar sua própria instância):**
-   - Execute `supabase/schema.sql` e `supabase/security-upgrade.sql` no **SQL Editor** do seu projeto Supabase.
+   - Em uma instalação nova, execute `supabase/schema.sql`, `supabase/security-upgrade.sql` e as migrations incrementais (`v2` a `v9`) no **SQL Editor** do seu projeto Supabase (`schema.sql` já traz as colunas v8 e a policy v9 consolidadas; todas as migrations são idempotentes).
    - Informe sua `Project URL` e `Publishable Key` em `js/supabase-config.js` *(nunca exponha a Secret Key no frontend)*.
    - Em **Authentication → URL Configuration**, adicione `http://localhost:8085/**` nas *Redirect URLs*.
 

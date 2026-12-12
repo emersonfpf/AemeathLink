@@ -22,9 +22,17 @@ create table if not exists public.profiles (
   wallpaper_url text not null default 'none',
   wallpaper_blur integer not null default 0,
   wallpaper_overlay integer not null default 40,
+  bg_effect text not null default 'none',
+  card_opacity integer not null default 85,
+  font_style text not null default 'cyber',
+  featured_media_url text not null default '',
+  featured_media_position text not null default 'below',
+  featured_media_compact boolean not null default true,
+  username_changed_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint username_format check (username ~ '^[a-z0-9._-]{3,30}$')
+  constraint username_format check (username ~ '^[a-z0-9._-]{3,30}$'),
+  constraint profiles_featured_media_position_check check (featured_media_position in ('above', 'below'))
 );
 
 create index if not exists idx_profiles_username on public.profiles (lower(username));
@@ -38,11 +46,16 @@ create table if not exists public.links (
   subtitle text not null default '',
   icon text not null default '',
   category text not null default '',
+  link_type text not null default 'url',
+  copy_value text not null default '',
+  display_mode text not null default 'list',
+  expires_at timestamptz,
   highlight boolean not null default false,
   active boolean not null default true,
   position integer not null default 0,
   clicks integer not null default 0,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint links_display_mode_check check (display_mode in ('list', 'carousel'))
 );
 
 create index if not exists idx_links_profile_pos on public.links (profile_id, position asc);
@@ -125,7 +138,9 @@ as $$
 begin
   update public.links
   set clicks = clicks + 1
-  where id = link_uuid and active = true;
+  where id = link_uuid
+    and active = true
+    and (expires_at is null or expires_at > now());
 end;
 $$;
 
@@ -167,7 +182,11 @@ create policy "Usuário pode excluir seu próprio perfil"
 drop policy if exists "Links ativos são públicos e dono vê todos os seus" on public.links;
 create policy "Links ativos são públicos e dono vê todos os seus"
   on public.links for select
-  using (active = true or auth.uid() = profile_id);
+  to anon, authenticated
+  using (
+    (active = true and (expires_at is null or expires_at > now()))
+    or (select auth.uid()) = profile_id
+  );
 
 drop policy if exists "Dono pode inserir links" on public.links;
 create policy "Dono pode inserir links"

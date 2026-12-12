@@ -60,7 +60,9 @@ const carousel3dState = {
   hoverTimer: null,
   repeatTimer: null,
   autoPlayTimer: null,
-  isInteracting: false,
+  hoverPaused: false,
+  focusPaused: false,
+  touchPaused: false,
   userPaused: false,
   stageBound: false,
   touchStartX: null,
@@ -420,8 +422,8 @@ async function bootstrapApp() {
           ? await AuthDB.findProfileSuggestionsByUsername(viewingUsername)
           : findLocalProfileSuggestionsByUsername(viewingUsername);
 
-        // Redireciona automaticamente somente quando houver correspondência única e segura
-        if (variantResult.directMatches.length === 1) {
+        // Redireciona automaticamente somente quando houver correspondência única e sem ambiguidade
+        if (variantResult.directMatches.length === 1 && variantResult.suggestions.length === 1) {
           const targetHandle = variantResult.directMatches[0].username;
           const resolvedProfile = cloudReady
             ? await AuthDB.fetchPublicProfileByUsername(targetHandle)
@@ -442,10 +444,17 @@ async function bootstrapApp() {
           if (notFoundHandle) notFoundHandle.textContent = `@${viewingUsername}`;
           renderNotFoundSuggestions(variantResult.suggestions);
           const claimBtn = document.getElementById('btnClaimUsername');
+          const claimCheck = AuthDB.validateUsername(viewingUsername);
           if (claimBtn) {
-            claimBtn.onclick = () => {
-              window.location.href = `/?claim=${encodeURIComponent(viewingUsername)}`;
-            };
+            if (claimCheck.valid) {
+              claimBtn.style.display = 'inline-flex';
+              claimBtn.onclick = () => {
+                window.location.href = `/?claim=${encodeURIComponent(claimCheck.clean)}`;
+              };
+            } else {
+              claimBtn.style.display = 'none';
+              claimBtn.onclick = null;
+            }
           }
           setActiveView('not-found');
           return;
@@ -489,7 +498,7 @@ function showAuthScreen(showSetupNotice) {
   const notice = document.getElementById('supabaseSetupNotice');
   if (notice) notice.style.display = showSetupNotice ? 'flex' : 'none';
 
-  // Verifica se veio do botão "Reivindicar @usuario" da tela 404
+  // Verifica se veio do botão "Reivindicar @usuario" da tela 404 (validando tamanho, formato e nomes reservados)
   const params = new URLSearchParams(window.location.search);
   const claim = params.get('claim');
   const claimNotice = document.getElementById('claimUsernameNotice');
@@ -497,18 +506,25 @@ function showAuthScreen(showSetupNotice) {
   const claimUrlPreview = document.getElementById('claimPublicUrlPreview');
   const btnCopyClaimUrl = document.getElementById('btnCopyClaimUrl');
   if (claim && claimNotice && claimLabel) {
-    const cleanClaim = AuthDB.sanitizeUsername(claim);
-    if (cleanClaim) {
-      const claimUrl = buildPublicUrlForHandle(cleanClaim);
-      claimLabel.textContent = `@${cleanClaim}`;
+    const validation = AuthDB.validateUsername(claim);
+    if (validation.valid) {
+      const claimUrl = buildPublicUrlForHandle(validation.clean);
+      claimLabel.textContent = `@${validation.clean}`;
       if (claimUrlPreview) claimUrlPreview.textContent = claimUrl;
       if (btnCopyClaimUrl) {
+        btnCopyClaimUrl.disabled = false;
         btnCopyClaimUrl.onclick = () => copyToClipboard(claimUrl, `${claimUrl} copiado!`);
       }
       claimNotice.style.display = 'flex';
-      try { sessionStorage.setItem('aemeath_claim_username', cleanClaim); } catch (_) {}
+      try { sessionStorage.setItem('aemeath_claim_username', validation.clean); } catch (_) {}
     } else {
       claimNotice.style.display = 'none';
+      if (btnCopyClaimUrl) {
+        btnCopyClaimUrl.disabled = true;
+        btnCopyClaimUrl.onclick = null;
+      }
+      try { sessionStorage.removeItem('aemeath_claim_username'); } catch (_) {}
+      showToast(validation.message || 'Este @usuário não pode ser reivindicado.', 'error');
     }
   } else if (claimNotice) {
     claimNotice.style.display = 'none';
@@ -1022,7 +1038,20 @@ function applyFeaturedMediaLayout(position = 'below', compact = true, shouldSync
   appState.settings.featuredMediaPosition = normalizedPos;
   appState.settings.featuredMediaCompact = isCompact;
 
-  document.body.classList.toggle('media-pos-above', normalizedPos === 'above');
+  // Move apenas .links-section ao redor de #featuredMediaContainer: mantém ordem semântica (DOM/Tab/leitores de tela)
+  // idêntica à ordem visual sem nunca remover ou recarregar o iframe do Spotify/YouTube.
+  const publicView = document.getElementById('publicView');
+  const linksSection = document.getElementById('linksSection') || (publicView ? publicView.querySelector('.links-section') : null);
+  const mediaSection = document.getElementById('featuredMediaContainer');
+  if (publicView && linksSection && mediaSection && linksSection.parentNode === publicView && mediaSection.parentNode === publicView) {
+    if (normalizedPos === 'above') {
+      if (mediaSection.nextElementSibling !== linksSection) {
+        publicView.insertBefore(linksSection, mediaSection.nextSibling);
+      }
+    } else if (linksSection.nextElementSibling !== mediaSection) {
+      publicView.insertBefore(linksSection, mediaSection);
+    }
+  }
 
   const embedBox = document.querySelector('#featuredMediaContainer .featured-media-embed');
   if (embedBox) {
@@ -1114,21 +1143,42 @@ function isCarouselReducedMotion() {
   return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
+function isCarouselAutoPlayBlocked() {
+  return (
+    carousel3dState.links.length <= 1 ||
+    carousel3dState.userPaused ||
+    carousel3dState.hoverPaused ||
+    carousel3dState.focusPaused ||
+    carousel3dState.touchPaused ||
+    isCarouselReducedMotion()
+  );
+}
+
 function updateCarouselPauseUi() {
   const pauseBtn = document.getElementById('btnCarouselPause');
   const labelEl = document.getElementById('carouselPauseLabel');
   if (!pauseBtn) return;
 
-  const isPaused = carousel3dState.userPaused || isCarouselReducedMotion();
+  const reducedMotion = isCarouselReducedMotion();
+  const isPaused = reducedMotion || carousel3dState.userPaused;
+
+  pauseBtn.disabled = reducedMotion;
   pauseBtn.setAttribute('aria-pressed', isPaused ? 'true' : 'false');
-  pauseBtn.setAttribute('aria-label', isPaused ? 'Retomar rotação automática' : 'Pausar rotação automática');
-  pauseBtn.title = isPaused ? 'Retomar rotação automática' : 'Pausar rotação automática';
-  if (labelEl) labelEl.textContent = isPaused ? 'Retomar' : 'Pausar';
+
+  if (reducedMotion) {
+    pauseBtn.setAttribute('aria-label', 'Rotação automática desativada por preferência de movimento reduzido');
+    pauseBtn.title = 'Rotação automática pausada pelo modo de movimento reduzido do navegador';
+    if (labelEl) labelEl.textContent = 'Movimento reduzido';
+  } else {
+    pauseBtn.setAttribute('aria-label', isPaused ? 'Retomar rotação automática' : 'Pausar rotação automática');
+    pauseBtn.title = isPaused ? 'Retomar rotação automática' : 'Pausar rotação automática';
+    if (labelEl) labelEl.textContent = isPaused ? 'Retomar' : 'Pausar';
+  }
 
   const iconEl = pauseBtn.querySelector('svg, i');
   if (iconEl) {
     const nextIcon = document.createElement('i');
-    nextIcon.setAttribute('data-lucide', isPaused ? 'play' : 'pause');
+    nextIcon.setAttribute('data-lucide', reducedMotion ? 'pause' : (isPaused ? 'play' : 'pause'));
     iconEl.replaceWith(nextIcon);
   }
   refreshLucideIcons();
@@ -1143,16 +1193,10 @@ function stopCarouselAutoPlay() {
 
 function startCarouselAutoPlay() {
   stopCarouselAutoPlay();
-  if (carousel3dState.links.length <= 1) return;
-  if (carousel3dState.isInteracting || carousel3dState.userPaused) return;
-  if (isCarouselReducedMotion()) return;
+  if (isCarouselAutoPlayBlocked()) return;
 
   carousel3dState.autoPlayTimer = setInterval(() => {
-    if (document.hidden || carousel3dState.isInteracting || carousel3dState.userPaused || carousel3dState.hoverDir !== 0) return;
-    if (carousel3dState.links.length <= 1) {
-      stopCarouselAutoPlay();
-      return;
-    }
+    if (document.hidden || isCarouselAutoPlayBlocked() || carousel3dState.hoverDir !== 0) return;
     stepCarousel3d(1);
   }, CAROUSEL_AUTOPLAY_MS);
 }
@@ -1226,7 +1270,7 @@ function bindCarousel3dStageEvents() {
     prevBtn.addEventListener('click', () => {
       stopCarouselHoverScroll();
       stepCarousel3d(-1);
-      if (!carousel3dState.isInteracting && !carousel3dState.userPaused) startCarouselAutoPlay();
+      startCarouselAutoPlay();
     });
   }
 
@@ -1234,51 +1278,75 @@ function bindCarousel3dStageEvents() {
     nextBtn.addEventListener('click', () => {
       stopCarouselHoverScroll();
       stepCarousel3d(1);
-      if (!carousel3dState.isInteracting && !carousel3dState.userPaused) startCarouselAutoPlay();
+      startCarouselAutoPlay();
     });
   }
 
   if (pauseBtn) {
     pauseBtn.addEventListener('click', () => {
       if (isCarouselReducedMotion()) {
-        carousel3dState.userPaused = true;
         stopCarouselAutoPlay();
         updateCarouselPauseUi();
-        showToast('Movimento reduzido ativo no navegador: rotação automática mantida pausada.');
         return;
       }
       carousel3dState.userPaused = !carousel3dState.userPaused;
       if (carousel3dState.userPaused) {
         stopCarouselAutoPlay();
       } else {
+        // Ao clicar explicitamente em "Retomar", libera pausas temporárias de foco/hover para retomar na hora
+        carousel3dState.focusPaused = false;
+        carousel3dState.hoverPaused = false;
         startCarouselAutoPlay();
       }
       updateCarouselPauseUi();
     });
   }
 
-  // Pausa o autoplay enquanto o usuário interage com o carrossel (hover, foco ou toque) e retoma ao sair
+  // Atualiza estado se o usuário alternar a preferência de movimento reduzido do sistema
+  if (window.matchMedia) {
+    const rmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const handleReducedMotionChange = () => {
+      if (rmQuery.matches) {
+        stopCarouselAutoPlay();
+      } else {
+        startCarouselAutoPlay();
+      }
+      updateCarouselPauseUi();
+    };
+    if (typeof rmQuery.addEventListener === 'function') {
+      rmQuery.addEventListener('change', handleReducedMotionChange);
+    } else if (typeof rmQuery.addListener === 'function') {
+      rmQuery.addListener(handleReducedMotionChange);
+    }
+  }
+
+  // Separa pausa manual da pausa temporária por hover de mouse, foco por teclado ou gesto de toque
   if (section) {
     section.addEventListener('pointerenter', (e) => {
       if (e.pointerType === 'mouse') {
-        carousel3dState.isInteracting = true;
+        carousel3dState.hoverPaused = true;
         stopCarouselAutoPlay();
       }
     });
     section.addEventListener('pointerleave', (e) => {
       if (e.pointerType === 'mouse') {
-        carousel3dState.isInteracting = false;
+        carousel3dState.hoverPaused = false;
         stopCarouselHoverScroll();
         startCarouselAutoPlay();
       }
     });
-    section.addEventListener('focusin', () => {
-      carousel3dState.isInteracting = true;
-      stopCarouselAutoPlay();
+    section.addEventListener('focusin', (e) => {
+      const isKeyboardFocus = Boolean(
+        e.target && typeof e.target.matches === 'function' && e.target.matches(':focus-visible')
+      );
+      if (isKeyboardFocus) {
+        carousel3dState.focusPaused = true;
+        stopCarouselAutoPlay();
+      }
     });
     section.addEventListener('focusout', (e) => {
       if (!section.contains(e.relatedTarget)) {
-        carousel3dState.isInteracting = false;
+        carousel3dState.focusPaused = false;
         startCarouselAutoPlay();
       }
     });
@@ -1329,14 +1397,14 @@ function bindCarousel3dStageEvents() {
   // Suporte a swipe em telas sensíveis ao toque (mobile)
   stage.addEventListener('touchstart', (e) => {
     if (!e.touches || e.touches.length !== 1) return;
-    carousel3dState.isInteracting = true;
+    carousel3dState.touchPaused = true;
     stopCarouselAutoPlay();
     carousel3dState.touchStartX = e.touches[0].clientX;
     carousel3dState.touchStartY = e.touches[0].clientY;
   }, { passive: true });
 
   stage.addEventListener('touchend', (e) => {
-    carousel3dState.isInteracting = false;
+    carousel3dState.touchPaused = false;
     if (carousel3dState.touchStartX === null || !e.changedTouches || !e.changedTouches.length) {
       startCarouselAutoPlay();
       return;
@@ -1353,7 +1421,7 @@ function bindCarousel3dStageEvents() {
   }, { passive: true });
 
   stage.addEventListener('touchcancel', () => {
-    carousel3dState.isInteracting = false;
+    carousel3dState.touchPaused = false;
     carousel3dState.touchStartX = null;
     carousel3dState.touchStartY = null;
     startCarouselAutoPlay();
@@ -1460,7 +1528,11 @@ function updateCarousel3dPositions() {
     dotsEl.querySelectorAll('.carousel-3d-dot').forEach((dot, idx) => {
       const isCurrent = idx === activeIdx;
       dot.classList.toggle('active', isCurrent);
-      dot.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
+      if (isCurrent) {
+        dot.setAttribute('aria-current', 'true');
+      } else {
+        dot.removeAttribute('aria-current');
+      }
     });
   }
 }
@@ -1529,12 +1601,13 @@ function renderCarouselLinks(carouselLinks) {
         e.preventDefault();
         stopCarouselHoverScroll();
         stepCarousel3d(slot === 'left' ? -1 : 1);
-        if (!carousel3dState.isInteracting && !carousel3dState.userPaused) startCarouselAutoPlay();
+        startCarouselAutoPlay();
         return;
       }
-      registerLinkClick(link.id);
       if (isCopyCard) {
-        copyLinkValue(link);
+        copyLinkValue(link, () => registerLinkClick(link.id));
+      } else {
+        registerLinkClick(link.id);
       }
     });
 
@@ -1559,14 +1632,13 @@ function renderCarouselLinks(carouselLinks) {
       carousel3dState.links.forEach((link, idx) => {
         const dot = document.createElement('button');
         dot.type = 'button';
-        dot.role = 'tab';
         dot.className = 'carousel-3d-dot';
         dot.title = `${link.title || `Item ${idx + 1}`} (${link.linkType === 'copy' ? 'Copiar' : 'Abrir'})`;
         dot.setAttribute('aria-label', `Ir para ${link.title || `item ${idx + 1}`}`);
         dot.addEventListener('click', () => {
           stopCarouselHoverScroll();
           goToCarousel3dIndex(idx);
-          if (!carousel3dState.isInteracting && !carousel3dState.userPaused) startCarouselAutoPlay();
+          startCarouselAutoPlay();
         });
         dotsEl.appendChild(dot);
       });
@@ -1643,11 +1715,10 @@ function renderLinksList(links) {
 
     if (isCopyCard) {
       card.type = 'button';
-      const copyPreview = (link.copyValue || '').trim();
+      const copyPreview = typeof link.copyValue === 'string' && link.copyValue.trim() ? link.copyValue : '';
       card.setAttribute('aria-label', copyPreview ? `Copiar ${link.title}: ${copyPreview}` : `Copiar ${link.title}`);
       card.addEventListener('click', () => {
-        registerLinkClick(link.id);
-        copyLinkValue(link);
+        copyLinkValue(link, () => registerLinkClick(link.id));
       });
     } else {
       card.href = formatUrl(link.url);
@@ -3110,11 +3181,27 @@ function updateProfileHandleUrlPreview(rawHandle) {
   const copyBtn = document.getElementById('btnCopyProfileHandleUrl');
   if (!urlTextEl) return;
 
-  const clean = AuthDB.sanitizeUsername(rawHandle) || AuthDB.sanitizeUsername(appState.profile.handle) || 'seulink';
-  const finalUrl = buildPublicUrlForHandle(clean);
-  urlTextEl.textContent = finalUrl;
-  if (copyBtn) {
-    copyBtn.dataset.copyUrl = finalUrl;
+  const hasTypedValue = typeof rawHandle === 'string' && rawHandle.trim() !== '';
+  const candidate = hasTypedValue ? rawHandle : (appState.profile.handle || '');
+  const validation = AuthDB.validateUsername(candidate);
+
+  if (validation.valid) {
+    const finalUrl = buildPublicUrlForHandle(validation.clean);
+    urlTextEl.textContent = finalUrl;
+    urlTextEl.classList.remove('is-invalid');
+    if (copyBtn) {
+      copyBtn.disabled = false;
+      copyBtn.dataset.copyUrl = finalUrl;
+    }
+  } else {
+    urlTextEl.textContent = hasTypedValue
+      ? (validation.message || 'Nome de usuário inválido.')
+      : buildPublicUrlForHandle('seulink');
+    urlTextEl.classList.toggle('is-invalid', hasTypedValue);
+    if (copyBtn) {
+      copyBtn.disabled = true;
+      delete copyBtn.dataset.copyUrl;
+    }
   }
 }
 
@@ -3551,18 +3638,18 @@ function closeShareModal() {
 }
 
 function formatCopyToastValue(value) {
-  const clean = String(value || '').trim();
-  return clean.length > 64 ? `${clean.slice(0, 61)}...` : clean;
+  const str = String(value ?? '');
+  return str.length > 64 ? `${str.slice(0, 61)}...` : str;
 }
 
-function copyLinkValue(link) {
-  const valueToCopy = link && typeof link.copyValue === 'string' ? link.copyValue.trim() : '';
-  if (!valueToCopy) {
+function copyLinkValue(link, onSuccess = null) {
+  const valueToCopy = link && typeof link.copyValue === 'string' ? link.copyValue : '';
+  if (valueToCopy.trim().length === 0) {
     showToast('Nenhum texto configurado para copiar neste item.', 'error');
     return false;
   }
   const displayVal = formatCopyToastValue(valueToCopy);
-  copyToClipboard(valueToCopy, `${displayVal} copiado!`);
+  copyToClipboard(valueToCopy, `${displayVal} copiado!`, onSuccess);
   return true;
 }
 
@@ -3576,23 +3663,30 @@ function handleManualCopyFallback(text) {
   } catch (_) {}
 }
 
-function copyToClipboard(text, successMsg = 'Link copiado com sucesso!') {
-  const value = typeof text === 'string' ? text.trim() : String(text ?? '').trim();
-  if (!value) {
+function copyToClipboard(text, successMsg = 'Link copiado com sucesso!', onSuccess = null) {
+  const value = typeof text === 'string' ? text : String(text ?? '');
+  if (value.trim().length === 0) {
     showToast('Nada disponível para copiar.', 'error');
     return;
   }
 
+  const notifySuccess = () => {
+    showToast(successMsg, 'success');
+    if (typeof onSuccess === 'function') {
+      try { onSuccess(); } catch (_) {}
+    }
+  };
+
   if (navigator.clipboard && window.isSecureContext && typeof navigator.clipboard.writeText === 'function') {
     navigator.clipboard.writeText(value)
-      .then(() => showToast(successMsg, 'success'))
-      .catch(() => fallbackCopy(value, successMsg));
+      .then(notifySuccess)
+      .catch(() => fallbackCopy(value, successMsg, onSuccess));
   } else {
-    fallbackCopy(value, successMsg);
+    fallbackCopy(value, successMsg, onSuccess);
   }
 }
 
-function fallbackCopy(text, successMsg) {
+function fallbackCopy(text, successMsg, onSuccess = null) {
   const textArea = document.createElement('textarea');
   textArea.value = text;
   textArea.setAttribute('readonly', '');
@@ -3615,6 +3709,9 @@ function fallbackCopy(text, successMsg) {
 
   if (copied) {
     showToast(successMsg, 'success');
+    if (typeof onSuccess === 'function') {
+      try { onSuccess(); } catch (_) {}
+    }
   } else {
     handleManualCopyFallback(text);
   }
@@ -3871,7 +3968,7 @@ function initEventHandlers() {
       const displayMode = (document.getElementById('linkInputDisplayMode')?.value === 'carousel') ? 'carousel' : 'list';
       const title = document.getElementById('linkInputTitle').value.trim();
       const rawUrl = document.getElementById('linkInputUrl').value.trim();
-      const copyValue = (document.getElementById('linkInputCopyValue')?.value || '').trim();
+      const copyValue = document.getElementById('linkInputCopyValue')?.value || '';
       const rawExpires = (document.getElementById('linkInputExpiresAt')?.value || '').trim();
       const subtitle = document.getElementById('linkInputSubtitle').value.trim();
       const icon = document.getElementById('linkInputIcon').value.trim();
@@ -3886,7 +3983,7 @@ function initEventHandlers() {
 
       let finalUrl = '';
       if (linkType === 'copy') {
-        if (!copyValue) {
+        if (!copyValue.trim()) {
           showToast('Informe o texto que será copiado ao clicar.', 'error');
           return;
         }
@@ -4007,7 +4104,11 @@ function initEventHandlers() {
   const btnCopyProfileHandleUrl = document.getElementById('btnCopyProfileHandleUrl');
   if (btnCopyProfileHandleUrl) {
     btnCopyProfileHandleUrl.addEventListener('click', () => {
-      const targetUrl = btnCopyProfileHandleUrl.dataset.copyUrl || getPublicPageUrl();
+      if (btnCopyProfileHandleUrl.disabled || !btnCopyProfileHandleUrl.dataset.copyUrl) {
+        showToast('Digite um @usuário válido para copiar o endereço público.', 'error');
+        return;
+      }
+      const targetUrl = btnCopyProfileHandleUrl.dataset.copyUrl;
       copyToClipboard(targetUrl, `${targetUrl} copiado!`);
     });
   }

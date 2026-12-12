@@ -62,20 +62,23 @@ const AuthDB = (() => {
       }
     };
 
-    // Variantes diretas (erros comuns ao colar @ com _/./- no fim, início ou duplicado)
+    // Apenas a variante totalmente normalizada (sem separadores extras nas bordas ou repetidos)
+    // é elegível para redirecionamento direto, evitando qualquer ambiguidade.
     const strippedTrailing = clean.replace(/[._-]+$/, '');
     const strippedLeading = clean.replace(/^[._-]+/, '');
     const strippedBoth = clean.replace(/^[._-]+|[._-]+$/g, '');
     const collapsed = clean.replace(/([._-])\1+/g, '$1');
     const collapsedTrimmed = collapsed.replace(/^[._-]+|[._-]+$/g, '');
 
-    addDirect(strippedTrailing);
-    addDirect(strippedLeading);
-    addDirect(strippedBoth);
-    addDirect(collapsed);
     addDirect(collapsedTrimmed);
 
-    // Variantes de sugestão na tela 404 (troca/remoção de separadores ou _ final ausente)
+    // Variantes intermediárias ficam apenas como sugestões clicáveis na tela 404
+    addSuggestion(strippedTrailing);
+    addSuggestion(strippedLeading);
+    addSuggestion(strippedBoth);
+    addSuggestion(collapsed);
+
+    // Outras variantes previsíveis de sugestão na tela 404 (troca/remoção de separadores ou _ final ausente)
     const noSeparators = clean.replace(/[._-]+/g, '');
     addSuggestion(noSeparators);
     if (clean.includes('_')) {
@@ -325,8 +328,7 @@ const AuthDB = (() => {
     const { data, error } = await client
       .from('profiles')
       .select('username, name, avatar_url')
-      .in('username', variants.all)
-      .limit(5);
+      .in('username', variants.all);
 
     if (error || !Array.isArray(data) || data.length === 0) {
       return { directMatches: [], suggestions: [] };
@@ -379,6 +381,14 @@ const AuthDB = (() => {
 
   /* ======================== ESCRITA DE DADOS ======================== */
 
+  function isMissingFeaturedMediaLayoutColumnError(error) {
+    if (!error) return false;
+    const msg = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`.toLowerCase();
+    const mentionsMediaCol = msg.includes('featured_media_position') || msg.includes('featured_media_compact');
+    const isMissingColCode = error.code === '42703' || error.code === 'PGRST204';
+    return mentionsMediaCol && (isMissingColCode || msg.includes('column') || msg.includes('schema cache'));
+  }
+
   async function saveProfileAndSettings(userId, state) {
     const client = getSupabaseClient();
     if (!client || !userId) return { ok: false };
@@ -407,12 +417,30 @@ const AuthDB = (() => {
       payload.username = cleanHandle;
     }
 
-    const { data, error } = await client
+    let { data, error } = await client
       .from('profiles')
       .update(payload)
       .eq('id', userId)
       .select('username, username_changed_at')
       .maybeSingle();
+
+    // Fallback seguro para ambientes que ainda não aplicaram a migration v8
+    if (error && isMissingFeaturedMediaLayoutColumnError(error)) {
+      console.warn('Colunas v8 de mídia em destaque ausentes no banco; repetindo salvamento sem esses campos.');
+      const fallbackPayload = { ...payload };
+      delete fallbackPayload.featured_media_position;
+      delete fallbackPayload.featured_media_compact;
+
+      const retry = await client
+        .from('profiles')
+        .update(fallbackPayload)
+        .eq('id', userId)
+        .select('username, username_changed_at')
+        .maybeSingle();
+
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       if (error.code === '23505') {

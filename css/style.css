@@ -486,15 +486,7 @@ button, input, textarea, select {
   position: relative;
 }
 
-/* Ordem visual controlada via CSS para priorizar links principais na primeira tela sem recarregar o player */
-.linktree-card > .profile-header { order: 1; }
-.linktree-card > .carousel-links-section { order: 2; }
-.linktree-card > .links-section { order: 3; }
-.linktree-card > .featured-media-section { order: 4; }
-.linktree-card > .tree-footer { order: 5; }
-
-body.media-pos-above .linktree-card > .featured-media-section { order: 3; }
-body.media-pos-above .linktree-card > .links-section { order: 4; }
+/* Ordem visual acompanha a ordem real do DOM (Tab e leitores de tela alinhados) */
 
 /* Efeito sutil de tech bracket no topo do card */
 .waifu-card::before {
@@ -3881,6 +3873,14 @@ button.link-card-copy {
   background: rgba(6, 182, 212, 0.12);
 }
 
+.carousel-pause-btn:disabled {
+  opacity: 0.68;
+  cursor: default;
+  border-color: var(--link-border);
+  color: var(--text-subtle);
+  background: var(--link-bg);
+}
+
 .carousel-pause-btn svg {
   width: 12px;
   height: 12px;
@@ -4109,6 +4109,20 @@ button.link-card-copy {
   text-align: left;
   min-width: 0;
   flex: 1;
+}
+
+.handle-url-code.is-invalid {
+  font-family: var(--font-body);
+  color: #fbbf24;
+}
+
+[data-theme="pastel-sakura"] .handle-url-code.is-invalid {
+  color: #b45309;
+}
+
+.btn-icon-mini:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .btn-icon-mini {

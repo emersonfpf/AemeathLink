@@ -33,7 +33,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=33">
+  <link rel="stylesheet" href="/css/style.css?v=34">
 </head>
 <body class="font-style-cyber">
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
@@ -265,7 +265,7 @@
           <span id="carousel3dSubtitle" class="carousel-3d-subtitle is-empty">&nbsp;</span>
         </div>
         <div id="carousel3dControls" class="carousel-3d-controls">
-          <div id="carousel3dDots" class="carousel-3d-dots" role="tablist" aria-label="Indicadores do carrossel"></div>
+          <div id="carousel3dDots" class="carousel-3d-dots" role="group" aria-label="Indicadores do carrossel"></div>
           <div class="carousel-3d-toolbar">
             <span id="carousel3dHint" class="carousel-3d-hint">Arraste ou use as setas</span>
             <button type="button" id="btnCarouselPause" class="carousel-pause-btn" aria-pressed="false" aria-label="Pausar rotação automática" title="Pausar rotação automática">
@@ -276,11 +276,8 @@
         </div>
       </section>
 
-      <!-- Embed de Mídia em Destaque (Spotify ou YouTube) -->
-      <section id="featuredMediaContainer" class="featured-media-section" style="display: none;" aria-label="Mídia em Destaque"></section>
-
       <!-- Lista Dinâmica de Links -->
-      <section class="links-section" aria-label="Lista de Links">
+      <section id="linksSection" class="links-section" aria-label="Lista de Links">
         <div id="linksList" class="links-list">
           <!-- Os links serão gerados dinamicamente via JS -->
         </div>
@@ -295,6 +292,9 @@
           </button>
         </div>
       </section>
+
+      <!-- Embed de Mídia em Destaque (Spotify ou YouTube) -->
+      <section id="featuredMediaContainer" class="featured-media-section" style="display: none;" aria-label="Mídia em Destaque"></section>
 
       <!-- Rodapé do Cartão -->
       <footer class="tree-footer">
@@ -1117,7 +1117,7 @@
   <!-- Scripts: Ícones, Configuração Supabase, Auth/DB e Aplicação Principal -->
   <script src="/js/platform-icons.js?v=27"></script>
   <script src="/js/supabase-config.js?v=23"></script>
-  <script src="/js/auth-db.js?v=27"></script>
-  <script src="/js/app.js?v=35"></script>
+  <script src="/js/auth-db.js?v=28"></script>
+  <script src="/js/app.js?v=36"></script>
 </body>
 </html>
