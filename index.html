@@ -33,7 +33,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/style.css?v=35">
+  <link rel="stylesheet" href="/css/style.css?v=36">
 </head>
 <body class="font-style-cyber">
   <!-- Camada de Wallpaper Personalizado (Suporta Imagens e GIFs com Blur e Overlay) -->
@@ -586,6 +586,110 @@
                   </div>
                 </div>
 
+                <!-- 6. Shorekeeper Tide -->
+                <div class="theme-card" data-theme-name="shorekeeper-tide">
+                  <div class="theme-preview-box preview-shorekeeper-tide">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Shorekeeper Tide</strong>
+                    <span>🌊 Teal & seafoam translucent glass</span>
+                  </div>
+                </div>
+
+                <!-- 7. Midnight Arcade -->
+                <div class="theme-card" data-theme-name="midnight-arcade">
+                  <div class="theme-preview-box preview-midnight-arcade">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Midnight Arcade</strong>
+                    <span>🎮 Deep purple, magenta & cyan</span>
+                  </div>
+                </div>
+
+                <!-- 8. Sakura Dream -->
+                <div class="theme-card" data-theme-name="sakura-dream">
+                  <div class="theme-preview-box preview-sakura-dream">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Sakura Dream</strong>
+                    <span>🌷 Ivory, soft rose & lavender</span>
+                  </div>
+                </div>
+
+                <!-- 9. Golden Noir -->
+                <div class="theme-card" data-theme-name="golden-noir">
+                  <div class="theme-preview-box preview-golden-noir">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Golden Noir</strong>
+                    <span>✨ Matte black & champagne gold</span>
+                  </div>
+                </div>
+
+                <!-- 10. Y2K Chrome -->
+                <div class="theme-card" data-theme-name="y2k-chrome">
+                  <div class="theme-preview-box preview-y2k-chrome">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Y2K Chrome</strong>
+                    <span>💿 Silver chrome, lilac & ice blue</span>
+                  </div>
+                </div>
+
+                <!-- 11. Cozy Café -->
+                <div class="theme-card" data-theme-name="cozy-cafe">
+                  <div class="theme-preview-box preview-cozy-cafe">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Cozy Café</strong>
+                    <span>☕ Cream, caramel & sage green</span>
+                  </div>
+                </div>
+
+                <!-- 12. Forest Spirit -->
+                <div class="theme-card" data-theme-name="forest-spirit">
+                  <div class="theme-preview-box preview-forest-spirit">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Forest Spirit</strong>
+                    <span>🌿 Deep emerald, moss & soft gold</span>
+                  </div>
+                </div>
+
+                <!-- 13. Mono Minimal -->
+                <div class="theme-card" data-theme-name="mono-minimal">
+                  <div class="theme-preview-box preview-mono-minimal">
+                    <div class="preview-avatar"></div>
+                    <div class="preview-line"></div>
+                    <div class="preview-btn"></div>
+                  </div>
+                  <div class="theme-info">
+                    <strong>Mono Minimal</strong>
+                    <span>◻️ Crisp white, graphite & gray</span>
+                  </div>
+                </div>
+
               </div>
             </div>
 
@@ -816,6 +920,24 @@
         <input type="hidden" id="linkInputType" value="url">
         <input type="hidden" id="linkInputDisplayMode" value="list">
 
+        <!-- Opções Rápidas Compactas (Card Raro & Link Ativo) -->
+        <div class="form-group full-width link-quick-toggles">
+          <label class="compact-toggle-pill" for="linkInputHighlight" title="Efeito brilhante com borda destacada e badge de raridade.">
+            <span class="compact-toggle-label">✦ Card Raro</span>
+            <span class="switch-control switch-control-sm">
+              <input type="checkbox" id="linkInputHighlight">
+              <span class="slider"></span>
+            </span>
+          </label>
+          <label class="compact-toggle-pill" for="linkInputActive" title="Desative para ocultar temporariamente sem excluir.">
+            <span class="compact-toggle-label">Link Ativo</span>
+            <span class="switch-control switch-control-sm">
+              <input type="checkbox" id="linkInputActive" checked>
+              <span class="slider"></span>
+            </span>
+          </label>
+        </div>
+
         <!-- Modo de Apresentação: Lista Tradicional vs Carrossel 3D -->
         <div class="form-group full-width">
           <label>Onde Exibir na Página</label>
@@ -942,29 +1064,6 @@
           <div class="expires-input-row">
             <input type="datetime-local" id="linkInputExpiresAt" class="input-field">
             <button type="button" id="btnClearExpiresAt" class="btn btn-secondary btn-sm" title="Remover agendamento">Limpar</button>
-          </div>
-        </div>
-
-        <!-- Card Raro / Destaque Especial -->
-        <div class="form-group full-width checkbox-card">
-          <label class="switch-control">
-            <input type="checkbox" id="linkInputHighlight">
-            <span class="slider"></span>
-          </label>
-          <div class="checkbox-details">
-            <strong>✦ Card Raro / Destaque Especial</strong>
-            <span>Efeito brilhante com borda destacada e badge de raridade.</span>
-          </div>
-        </div>
-
-        <div class="form-group full-width checkbox-card">
-          <label class="switch-control">
-            <input type="checkbox" id="linkInputActive" checked>
-            <span class="slider"></span>
-          </label>
-          <div class="checkbox-details">
-            <strong>Link Ativo</strong>
-            <span>Desative para ocultar temporariamente sem excluir.</span>
           </div>
         </div>
 
@@ -1105,9 +1204,9 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Scripts: Ícones, Configuração Supabase, Auth/DB e Aplicação Principal -->
-  <script src="/js/platform-icons.js?v=27"></script>
+  <script src="/js/platform-icons.js?v=28"></script>
   <script src="/js/supabase-config.js?v=23"></script>
   <script src="/js/auth-db.js?v=28"></script>
-  <script src="/js/app.js?v=37"></script>
+  <script src="/js/app.js?v=38"></script>
 </body>
 </html>

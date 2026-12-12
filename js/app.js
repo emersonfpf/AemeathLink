@@ -1806,14 +1806,38 @@ function escapeHtml(str) {
 /* ========================================================
    TEMAS (EM INGLÊS) E WALLPAPER (IMAGENS & GIFS)
    ======================================================== */
-const AVAILABLE_THEMES = ['cyber-neon', 'black-gold', 'pastel-sakura', 'dark-modern', 'cyberpunk'];
+const AVAILABLE_THEMES = [
+  'cyber-neon',
+  'black-gold',
+  'pastel-sakura',
+  'dark-modern',
+  'cyberpunk',
+  'shorekeeper-tide',
+  'midnight-arcade',
+  'sakura-dream',
+  'golden-noir',
+  'y2k-chrome',
+  'cozy-cafe',
+  'forest-spirit',
+  'mono-minimal'
+];
+
+const LIGHT_THEMES = ['pastel-sakura', 'sakura-dream', 'y2k-chrome', 'cozy-cafe', 'mono-minimal'];
 
 const THEME_LABELS = {
   'cyber-neon': 'Cyber Starlight',
   'black-gold': 'Golden Darkness',
   'pastel-sakura': 'Pastel Sakura',
   'dark-modern': 'Obsidian Glass',
-  'cyberpunk': 'Cyberpunk'
+  'cyberpunk': 'Cyberpunk',
+  'shorekeeper-tide': 'Shorekeeper Tide',
+  'midnight-arcade': 'Midnight Arcade',
+  'sakura-dream': 'Sakura Dream',
+  'golden-noir': 'Golden Noir',
+  'y2k-chrome': 'Y2K Chrome',
+  'cozy-cafe': 'Cozy Café',
+  'forest-spirit': 'Forest Spirit',
+  'mono-minimal': 'Mono Minimal'
 };
 
 function applyTheme(themeName, shouldSync = true) {
@@ -1821,6 +1845,7 @@ function applyTheme(themeName, shouldSync = true) {
     themeName = 'cyber-neon';
   }
   document.documentElement.setAttribute('data-theme', themeName);
+  document.documentElement.setAttribute('data-theme-mode', LIGHT_THEMES.includes(themeName) ? 'light' : 'dark');
   appState.settings.theme = themeName;
 
   document.querySelectorAll('.theme-card').forEach(card => {
@@ -2554,6 +2579,7 @@ function renderPlatformPicker() {
     btn.type = 'button';
     btn.className = 'platform-btn-pick';
     btn.dataset.platformKey = key;
+    btn.title = platform.name;
     btn.innerHTML = `${platform.svg} <span>${escapeHtml(platform.name)}</span>`;
 
     btn.addEventListener('click', () => selectPlatform(key));
