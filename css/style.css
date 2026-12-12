@@ -3410,7 +3410,6 @@ button.link-card-copy {
 
 .carousel-nav-btn:focus-visible,
 .carousel-3d-dot:focus-visible,
-.carousel-pause-btn:focus-visible,
 .carousel-3d-item:focus-visible {
   outline: 2px solid var(--accent-color);
   outline-offset: 2px;
@@ -3698,68 +3697,23 @@ button.link-card-copy {
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 3px;
+  gap: 2px;
   width: 100%;
   max-width: 94%;
-  min-height: 44px;
-}
-
-.carousel-3d-title-row {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  max-width: 100%;
-  min-height: 22px;
+  min-height: 42px;
 }
 
 .carousel-3d-title {
   font-family: var(--font-heading);
-  font-size: 0.92rem;
+  font-size: 0.94rem;
   font-weight: 700;
   color: var(--text-main);
   letter-spacing: -0.01em;
+  line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
-}
-
-.carousel-action-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  flex-shrink: 0;
-  line-height: 1.3;
-}
-
-.carousel-action-pill svg {
-  width: 11px;
-  height: 11px;
-}
-
-.carousel-action-pill.is-url {
-  background: rgba(6, 182, 212, 0.14);
-  border: 1px solid rgba(6, 182, 212, 0.42);
-  color: var(--accent-color);
-}
-
-.carousel-action-pill.is-copy {
-  background: rgba(245, 158, 11, 0.16);
-  border: 1px solid rgba(245, 158, 11, 0.48);
-  color: #fbbf24;
-}
-
-[data-theme="pastel-sakura"] .carousel-action-pill.is-copy {
-  background: rgba(217, 119, 6, 0.12);
-  border-color: rgba(217, 119, 6, 0.4);
-  color: #b45309;
 }
 
 .carousel-3d-subtitle {
@@ -3782,7 +3736,6 @@ button.link-card-copy {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
   width: 100%;
 }
 
@@ -3792,7 +3745,7 @@ button.link-card-copy {
   justify-content: center;
   flex-wrap: wrap;
   gap: 0;
-  margin-top: -4px;
+  margin-top: -6px;
 }
 
 /* Área de toque >= 40x40px mantendo o ponto visual compacto */
@@ -3830,60 +3783,6 @@ button.link-card-copy {
   opacity: 1;
   background: var(--accent-color);
   box-shadow: 0 0 8px var(--accent-glow);
-}
-
-.carousel-3d-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin-top: -4px;
-}
-
-.carousel-3d-hint {
-  font-size: 0.68rem;
-  color: var(--text-subtle);
-  letter-spacing: 0.01em;
-}
-
-.carousel-pause-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 30px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--link-border);
-  background: var(--link-bg);
-  color: var(--text-muted);
-  font-size: 0.68rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
-}
-
-.carousel-pause-btn:hover {
-  border-color: var(--accent-color);
-  color: var(--text-main);
-}
-
-.carousel-pause-btn[aria-pressed="true"] {
-  border-color: var(--accent-color);
-  color: var(--accent-color);
-  background: rgba(6, 182, 212, 0.12);
-}
-
-.carousel-pause-btn:disabled {
-  opacity: 0.68;
-  cursor: default;
-  border-color: var(--link-border);
-  color: var(--text-subtle);
-  background: var(--link-bg);
-}
-
-.carousel-pause-btn svg {
-  width: 12px;
-  height: 12px;
 }
 
 @media (prefers-reduced-motion: reduce) {

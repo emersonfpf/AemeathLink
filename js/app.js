@@ -63,7 +63,6 @@ const carousel3dState = {
   hoverPaused: false,
   focusPaused: false,
   touchPaused: false,
-  userPaused: false,
   stageBound: false,
   touchStartX: null,
   touchStartY: null,
@@ -1146,42 +1145,11 @@ function isCarouselReducedMotion() {
 function isCarouselAutoPlayBlocked() {
   return (
     carousel3dState.links.length <= 1 ||
-    carousel3dState.userPaused ||
     carousel3dState.hoverPaused ||
     carousel3dState.focusPaused ||
     carousel3dState.touchPaused ||
     isCarouselReducedMotion()
   );
-}
-
-function updateCarouselPauseUi() {
-  const pauseBtn = document.getElementById('btnCarouselPause');
-  const labelEl = document.getElementById('carouselPauseLabel');
-  if (!pauseBtn) return;
-
-  const reducedMotion = isCarouselReducedMotion();
-  const isPaused = reducedMotion || carousel3dState.userPaused;
-
-  pauseBtn.disabled = reducedMotion;
-  pauseBtn.setAttribute('aria-pressed', isPaused ? 'true' : 'false');
-
-  if (reducedMotion) {
-    pauseBtn.setAttribute('aria-label', 'Rotação automática desativada por preferência de movimento reduzido');
-    pauseBtn.title = 'Rotação automática pausada pelo modo de movimento reduzido do navegador';
-    if (labelEl) labelEl.textContent = 'Movimento reduzido';
-  } else {
-    pauseBtn.setAttribute('aria-label', isPaused ? 'Retomar rotação automática' : 'Pausar rotação automática');
-    pauseBtn.title = isPaused ? 'Retomar rotação automática' : 'Pausar rotação automática';
-    if (labelEl) labelEl.textContent = isPaused ? 'Retomar' : 'Pausar';
-  }
-
-  const iconEl = pauseBtn.querySelector('svg, i');
-  if (iconEl) {
-    const nextIcon = document.createElement('i');
-    nextIcon.setAttribute('data-lucide', reducedMotion ? 'pause' : (isPaused ? 'play' : 'pause'));
-    iconEl.replaceWith(nextIcon);
-  }
-  refreshLucideIcons();
 }
 
 function stopCarouselAutoPlay() {
@@ -1262,7 +1230,6 @@ function bindCarousel3dStageEvents() {
   const stage = document.getElementById('carousel3dStage');
   const prevBtn = document.getElementById('btnCarouselPrev');
   const nextBtn = document.getElementById('btnCarouselNext');
-  const pauseBtn = document.getElementById('btnCarouselPause');
   if (!stage) return;
   carousel3dState.stageBound = true;
 
@@ -1282,27 +1249,7 @@ function bindCarousel3dStageEvents() {
     });
   }
 
-  if (pauseBtn) {
-    pauseBtn.addEventListener('click', () => {
-      if (isCarouselReducedMotion()) {
-        stopCarouselAutoPlay();
-        updateCarouselPauseUi();
-        return;
-      }
-      carousel3dState.userPaused = !carousel3dState.userPaused;
-      if (carousel3dState.userPaused) {
-        stopCarouselAutoPlay();
-      } else {
-        // Ao clicar explicitamente em "Retomar", libera pausas temporárias de foco/hover para retomar na hora
-        carousel3dState.focusPaused = false;
-        carousel3dState.hoverPaused = false;
-        startCarouselAutoPlay();
-      }
-      updateCarouselPauseUi();
-    });
-  }
-
-  // Atualiza estado se o usuário alternar a preferência de movimento reduzido do sistema
+  // Atualiza rotação automática se o usuário alternar a preferência de movimento reduzido do sistema
   if (window.matchMedia) {
     const rmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     const handleReducedMotionChange = () => {
@@ -1311,7 +1258,6 @@ function bindCarousel3dStageEvents() {
       } else {
         startCarouselAutoPlay();
       }
-      updateCarouselPauseUi();
     };
     if (typeof rmQuery.addEventListener === 'function') {
       rmQuery.addEventListener('change', handleReducedMotionChange);
@@ -1320,7 +1266,7 @@ function bindCarousel3dStageEvents() {
     }
   }
 
-  // Separa pausa manual da pausa temporária por hover de mouse, foco por teclado ou gesto de toque
+  // Pausa temporária por hover de mouse, foco por teclado ou gesto de toque
   if (section) {
     section.addEventListener('pointerenter', (e) => {
       if (e.pointerType === 'mouse') {
@@ -1454,7 +1400,6 @@ function bindCarousel3dStageEvents() {
 function updateCarousel3dPositions() {
   const stage = document.getElementById('carousel3dStage');
   const titleEl = document.getElementById('carousel3dTitle');
-  const actionBadgeEl = document.getElementById('carousel3dActionBadge');
   const subtitleEl = document.getElementById('carousel3dSubtitle');
   const dotsEl = document.getElementById('carousel3dDots');
   if (!stage) return;
@@ -1513,15 +1458,10 @@ function updateCarousel3dPositions() {
     const copyPreview = (activeLink.copyValue || '').trim();
     const subText = (activeLink.subtitle || '').trim() || (isCopyCard ? (copyPreview || 'Clique no ícone para copiar') : '');
     if (titleEl) titleEl.textContent = activeLink.title || '';
-    if (actionBadgeEl) {
-      actionBadgeEl.className = `carousel-action-pill ${isCopyCard ? 'is-copy' : 'is-url'}`;
-      actionBadgeEl.innerHTML = `<i data-lucide="${isCopyCard ? 'copy' : 'external-link'}"></i><span>${isCopyCard ? 'Copiar' : 'Abrir'}</span>`;
-    }
     if (subtitleEl) {
       subtitleEl.textContent = subText || '\u00A0';
       subtitleEl.classList.toggle('is-empty', !subText);
     }
-    refreshLucideIcons();
   }
 
   if (dotsEl) {
@@ -1649,7 +1589,7 @@ function renderCarouselLinks(carouselLinks) {
 
   bindCarousel3dStageEvents();
   updateCarousel3dPositions();
-  updateCarouselPauseUi();
+  refreshLucideIcons();
   startCarouselAutoPlay();
 }
 
