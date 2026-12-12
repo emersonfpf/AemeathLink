@@ -145,6 +145,7 @@ function setActiveView(viewName) {
   if (pageWrapper) pageWrapper.style.display = viewName === 'profile' ? 'flex' : 'none';
 
   document.body.classList.toggle('auth-screen-active', viewName === 'auth');
+  document.body.classList.toggle('viewing-public-profile', viewName === 'profile');
 
   if (viewName !== 'profile') {
     closeAdminModal(false);
@@ -159,10 +160,7 @@ function setActiveView(viewName) {
     document.documentElement.setAttribute('data-theme-mode', 'dark');
     if (viewName === 'auth') {
       applyAuthScreenWallpaper();
-      const livepixIframe = document.getElementById('livepixIframe');
-      if (livepixIframe && !livepixIframe.getAttribute('src') && livepixIframe.dataset.src) {
-        livepixIframe.setAttribute('src', livepixIframe.dataset.src);
-      }
+      initLivepixWidgetState();
     } else {
       clearWallpaperVisual();
     }
@@ -189,6 +187,50 @@ function setActiveView(viewName) {
   }
 
   refreshLucideIcons();
+}
+
+const LIVEPIX_PREF_KEY = 'aemeath_livepix_widget_state';
+
+function setLivepixWidgetExpanded(expanded, persist = false) {
+  const card = document.getElementById('livepixSupportCard');
+  const expandBtn = document.getElementById('btnExpandLivepix');
+  const toggleBtn = document.getElementById('btnToggleLivepix');
+  const iframe = document.getElementById('livepixIframe');
+  const skeleton = document.getElementById('livepixSkeleton');
+  if (!card || !expandBtn) return;
+
+  const isExpanded = Boolean(expanded);
+  card.style.display = isExpanded ? 'flex' : 'none';
+  expandBtn.style.display = isExpanded ? 'none' : 'inline-flex';
+  expandBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+  if (toggleBtn) toggleBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+
+  if (isExpanded && iframe && !iframe.getAttribute('src') && iframe.dataset.src) {
+    if (skeleton) skeleton.style.display = 'flex';
+    iframe.setAttribute('src', iframe.dataset.src);
+    setTimeout(() => {
+      if (skeleton && iframe.getAttribute('src')) {
+        skeleton.style.display = 'none';
+        iframe.classList.add('is-loaded');
+      }
+    }, 6000);
+  }
+
+  if (persist) {
+    try {
+      localStorage.setItem(LIVEPIX_PREF_KEY, isExpanded ? 'expanded' : 'minimized');
+    } catch (_) {}
+  }
+}
+
+function initLivepixWidgetState() {
+  // Inicia sempre recolhido por padrão (e sempre recolhido no mobile para não cobrir conteúdo)
+  let saved = 'minimized';
+  try {
+    saved = localStorage.getItem(LIVEPIX_PREF_KEY) || 'minimized';
+  } catch (_) {}
+  const shouldExpand = saved === 'expanded' && window.innerWidth >= 1120;
+  setLivepixWidgetExpanded(shouldExpand, false);
 }
 
 function applyAuthScreenWallpaper() {
@@ -665,19 +707,26 @@ function initAuthHandlers() {
     });
   }
 
-  // Widget de doação LivePix (minimizar / expandir na tela inicial)
+  // Widget de doação LivePix (inicia recolhido por padrão, carrega sob demanda com skeleton e salva preferência)
   const btnToggleLivepix = document.getElementById('btnToggleLivepix');
   const btnExpandLivepix = document.getElementById('btnExpandLivepix');
-  const livepixCard = document.getElementById('livepixSupportCard');
-  if (btnToggleLivepix && btnExpandLivepix && livepixCard) {
-    btnToggleLivepix.addEventListener('click', () => {
-      livepixCard.style.display = 'none';
-      btnExpandLivepix.style.display = 'inline-flex';
+  const livepixIframe = document.getElementById('livepixIframe');
+  const livepixSkeleton = document.getElementById('livepixSkeleton');
+
+  if (livepixIframe) {
+    livepixIframe.addEventListener('load', () => {
+      if (livepixIframe.getAttribute('src')) {
+        livepixIframe.classList.add('is-loaded');
+        if (livepixSkeleton) livepixSkeleton.style.display = 'none';
+      }
     });
-    btnExpandLivepix.addEventListener('click', () => {
-      livepixCard.style.display = 'flex';
-      btnExpandLivepix.style.display = 'none';
-    });
+  }
+
+  if (btnToggleLivepix) {
+    btnToggleLivepix.addEventListener('click', () => setLivepixWidgetExpanded(false, true));
+  }
+  if (btnExpandLivepix) {
+    btnExpandLivepix.addEventListener('click', () => setLivepixWidgetExpanded(true, true));
   }
 
   // OAuth Google
@@ -807,6 +856,27 @@ function translateAuthError(err) {
 /* ========================================================
    RENDERIZAÇÃO DA PÁGINA PÚBLICA
    ======================================================== */
+function parseMascotStatusValue(rawValue) {
+  if (!rawValue || rawValue === 'none') {
+    return { isNone: true, baseValue: 'none', token: '', label: '', detail: '' };
+  }
+  const str = String(rawValue);
+  const pipeIdx = str.indexOf('|');
+  const baseValue = (pipeIdx >= 0 ? str.slice(0, pipeIdx) : str).trim() || 'gif:happy Online';
+  const detail = pipeIdx >= 0 ? str.slice(pipeIdx + 1).trim().slice(0, 36) : '';
+  const parts = baseValue.split(' ');
+  const token = parts[0] || '🌸';
+  const label = parts.slice(1).join(' ') || 'Online';
+  return { isNone: false, baseValue, token, label, detail };
+}
+
+function composeMascotStatusValue(baseValue, detail = '') {
+  if (!baseValue || baseValue === 'none') return 'none';
+  const cleanBase = String(baseValue).split('|')[0].trim() || 'gif:happy Online';
+  const cleanDetail = String(detail || '').replace(/\|/g, ' ').trim().slice(0, 36);
+  return cleanDetail ? `${cleanBase}|${cleanDetail}` : cleanBase;
+}
+
 function renderPublicView() {
   const { profile, links } = appState;
 
@@ -838,25 +908,40 @@ function renderPublicView() {
     avatarFrameRing.className = `avatar-ring ${profile.avatarFrame || 'frame-hologram'}`;
   }
 
+  const profileStatusDetailEl = document.getElementById('profileStatusDetail');
   if (mascotBadge) {
-    if (profile.mascotStatus && profile.mascotStatus !== 'none') {
+    const parsedStatus = parseMascotStatusValue(profile.mascotStatus);
+    if (!parsedStatus.isNone) {
       mascotBadge.style.display = 'flex';
-      const parts = profile.mascotStatus.split(' ');
-      const firstToken = parts[0] || '🌸';
-      const labelText = parts.slice(1).join(' ') || 'Online';
-
-      if (firstToken.startsWith('gif:')) {
-        const gifKey = firstToken.slice(4).replace(/[^a-z0-9_-]/gi, '');
+      if (parsedStatus.token.startsWith('gif:')) {
+        const gifKey = parsedStatus.token.slice(4).replace(/[^a-z0-9_-]/gi, '');
         const safeGifPath = `/Aemeath/${gifKey}.gif`;
         if (mascotBadgeEmoji) {
           mascotBadgeEmoji.innerHTML = `<img src="${escapeHtml(safeGifPath)}" alt="" class="mascot-badge-gif">`;
         }
       } else if (mascotBadgeEmoji) {
-        mascotBadgeEmoji.textContent = firstToken;
+        mascotBadgeEmoji.textContent = parsedStatus.token;
       }
-      if (mascotBadgeLabel) mascotBadgeLabel.textContent = labelText;
+      if (mascotBadgeLabel) mascotBadgeLabel.textContent = parsedStatus.label;
+      mascotBadge.title = parsedStatus.detail
+        ? `${parsedStatus.label}: ${parsedStatus.detail}`
+        : parsedStatus.label;
+
+      if (profileStatusDetailEl) {
+        if (parsedStatus.detail) {
+          profileStatusDetailEl.textContent = `${parsedStatus.label} · ${parsedStatus.detail}`;
+          profileStatusDetailEl.style.display = 'inline-flex';
+        } else {
+          profileStatusDetailEl.textContent = '';
+          profileStatusDetailEl.style.display = 'none';
+        }
+      }
     } else {
       mascotBadge.style.display = 'none';
+      if (profileStatusDetailEl) {
+        profileStatusDetailEl.textContent = '';
+        profileStatusDetailEl.style.display = 'none';
+      }
     }
   }
 
@@ -1669,7 +1754,7 @@ function renderLinksList(links) {
     const displaySub = link.subtitle || (isCopyCard && link.copyValue ? link.copyValue : '');
 
     card.innerHTML = `
-      ${link.highlight ? '<span class="highlight-badge">✦ CARD RARO</span>' : ''}
+      ${link.highlight ? '<span class="highlight-badge">✦ DESTAQUE</span>' : ''}
       <div class="link-main-content">
         <div class="link-icon-box">
           ${iconHtml}
@@ -2660,37 +2745,48 @@ function closeMascotBadgeDropdown() {
 }
 
 function buildMascotPreviewMarkup(rawValue) {
-  const val = rawValue || 'gif:happy Online';
-  if (val === 'none') {
+  const parsed = parseMascotStatusValue(rawValue || 'gif:happy Online');
+  if (parsed.isNone) {
     return '<span class="mascot-option-emoji">🚫</span><span>Ocultar</span>';
   }
-  const parts = val.split(' ');
-  const firstToken = parts[0] || '🌸';
-  const labelText = parts.slice(1).join(' ') || 'Online';
-
-  if (firstToken.startsWith('gif:')) {
-    const gifKey = firstToken.slice(4).replace(/[^a-z0-9_-]/gi, '');
+  if (parsed.token.startsWith('gif:')) {
+    const gifKey = parsed.token.slice(4).replace(/[^a-z0-9_-]/gi, '');
     const safeGif = `/Aemeath/${gifKey}.gif`;
-    return `<img src="${escapeHtml(safeGif)}" alt="" class="mascot-option-gif"><span>${escapeHtml(labelText)}</span>`;
+    return `<img src="${escapeHtml(safeGif)}" alt="" class="mascot-option-gif"><span>${escapeHtml(parsed.label)}</span>`;
   }
-  return `<span class="mascot-option-emoji">${escapeHtml(firstToken)}</span><span>${escapeHtml(labelText)}</span>`;
+  return `<span class="mascot-option-emoji">${escapeHtml(parsed.token)}</span><span>${escapeHtml(parsed.label)}</span>`;
 }
 
 function setMascotBadgeSelection(value, shouldPersist = false) {
-  const normalized = value || 'gif:happy Online';
+  const parsed = parseMascotStatusValue(value || 'gif:happy Online');
   const hiddenInput = document.getElementById('selectMascotStatus');
   const currentEl = document.getElementById('mascotPickerCurrent');
-  if (hiddenInput) hiddenInput.value = normalized;
-  if (currentEl) currentEl.innerHTML = buildMascotPreviewMarkup(normalized);
+  const detailInput = document.getElementById('inputStatusDetail');
+
+  // Se o usuário trocou o badge no menu (value sem "|"), preserva o detalhe já digitado no campo
+  const hasExplicitDetail = typeof value === 'string' && value.includes('|');
+  const effectiveDetail = parsed.isNone
+    ? ''
+    : (hasExplicitDetail ? parsed.detail : (detailInput ? detailInput.value.trim() : parsed.detail));
+  const composed = composeMascotStatusValue(parsed.baseValue, effectiveDetail);
+
+  if (hiddenInput) hiddenInput.value = parsed.baseValue;
+  if (currentEl) currentEl.innerHTML = buildMascotPreviewMarkup(parsed.baseValue);
+  if (detailInput) {
+    if (hasExplicitDetail || !shouldPersist) {
+      detailInput.value = effectiveDetail;
+    }
+    detailInput.disabled = parsed.isNone;
+  }
 
   document.querySelectorAll('.mascot-picker-option').forEach(opt => {
-    const isSelected = opt.dataset.badgeValue === normalized;
+    const isSelected = opt.dataset.badgeValue === parsed.baseValue;
     opt.classList.toggle('active', isSelected);
     opt.setAttribute('aria-selected', isSelected ? 'true' : 'false');
   });
 
   if (shouldPersist) {
-    appState.profile.mascotStatus = normalized;
+    appState.profile.mascotStatus = composed;
     renderPublicView();
     syncProfileSettings(false);
   }
@@ -2787,6 +2883,11 @@ function selectPlatform(platformKey) {
 
   if (titleInput && (!titleInput.value || titleInput.value.trim() === '')) {
     titleInput.value = isCopyMode ? (platform.copyTitle || platform.defaultTitle) : platform.defaultTitle;
+  }
+
+  const subtitleInput = document.getElementById('linkInputSubtitle');
+  if (subtitleInput && !isCopyMode && platform.defaultSubtitle && (!subtitleInput.value || subtitleInput.value.trim() === '')) {
+    subtitleInput.value = platform.defaultSubtitle;
   }
 
   document.querySelectorAll('.platform-btn-pick').forEach(b => {
@@ -3564,17 +3665,85 @@ function closeLinkEditModal() {
 /* ========================================================
    MODAL DE COMPARTILHAMENTO & QR CODE
    ======================================================== */
+let shareFeedbackTimer = null;
+
+function setShareModalFeedback(message) {
+  const feedbackEl = document.getElementById('shareCopyFeedback');
+  if (!feedbackEl) return;
+  feedbackEl.textContent = message || '';
+  if (shareFeedbackTimer) clearTimeout(shareFeedbackTimer);
+  if (message) {
+    shareFeedbackTimer = setTimeout(() => {
+      feedbackEl.textContent = '';
+    }, 3500);
+  }
+}
+
+function downloadShareQrCode() {
+  const qrImg = document.getElementById('qrCodeImage');
+  const shareUrl = document.getElementById('shareUrlInput')?.value || getPublicPageUrl();
+  const handle = (appState.profile && appState.profile.handle)
+    ? AuthDB.sanitizeUsername(appState.profile.handle)
+    : 'perfil';
+  const filename = `aemeath-link-${handle || 'perfil'}-qr.png`;
+  const pngUrl = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&format=png&data=${encodeURIComponent(shareUrl)}&margin=16`;
+
+  const triggerDownload = (href) => {
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  if (qrImg && qrImg.complete && qrImg.naturalWidth > 0) {
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 600;
+      canvas.height = 600;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(qrImg, 24, 24, 552, 552);
+      const dataUrl = canvas.toDataURL('image/png');
+      triggerDownload(dataUrl);
+      setShareModalFeedback('QR Code PNG baixado com sucesso!');
+      showToast('QR Code PNG baixado!');
+      return;
+    } catch (_) {
+      // Fallback caso o canvas fique tainted por política CORS
+    }
+  }
+
+  window.open(pngUrl, '_blank', 'noopener,noreferrer');
+  setShareModalFeedback('QR Code aberto em nova aba para salvar como PNG.');
+}
+
 function openShareModal() {
   const modal = document.getElementById('shareModal');
   if (!modal) return;
 
   const shareUrl = getPublicPageUrl();
   const urlInput = document.getElementById('shareUrlInput');
+  const urlDisplay = document.getElementById('shareUrlDisplay');
   const qrImg = document.getElementById('qrCodeImage');
+  const nativeShareBtn = document.getElementById('btnNativeShare');
+  const copyLabelEl = document.getElementById('copyShareUrlLabel');
+
   if (urlInput) urlInput.value = shareUrl;
+  if (urlDisplay) urlDisplay.textContent = shareUrl;
+  if (copyLabelEl) copyLabelEl.textContent = 'Copiar Link';
+  setShareModalFeedback('');
 
   if (qrImg) {
-    qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(shareUrl)}&margin=10`;
+    qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&format=png&data=${encodeURIComponent(shareUrl)}&margin=12`;
+  }
+
+  if (nativeShareBtn) {
+    nativeShareBtn.style.display = (typeof navigator !== 'undefined' && typeof navigator.share === 'function')
+      ? 'inline-flex'
+      : 'none';
   }
 
   const textMsg = encodeURIComponent(`Confira meus links e conteúdos em: ${shareUrl}`);
@@ -3582,8 +3751,6 @@ function openShareModal() {
   if (btnWa) btnWa.href = `https://api.whatsapp.com/send?text=${textMsg}`;
   const btnTw = document.getElementById('shareTwitterBtn');
   if (btnTw) btnTw.href = `https://twitter.com/intent/tweet?text=${textMsg}`;
-  const btnLi = document.getElementById('shareLinkedInBtn');
-  if (btnLi) btnLi.href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`;
   const btnTg = document.getElementById('shareTelegramBtn');
   if (btnTg) btnTg.href = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${textMsg}`;
 
@@ -4098,9 +4265,20 @@ function initEventHandlers() {
     });
   }
 
+  const inputStatusDetail = document.getElementById('inputStatusDetail');
+  if (inputStatusDetail) {
+    inputStatusDetail.addEventListener('input', () => {
+      const baseVal = selectMascotStatus ? selectMascotStatus.value : 'gif:happy Online';
+      appState.profile.mascotStatus = composeMascotStatusValue(baseVal, inputStatusDetail.value);
+      renderPublicView();
+      syncProfileSettings(true);
+    });
+  }
+
   if (selectMascotStatus) {
     selectMascotStatus.addEventListener('change', () => {
-      appState.profile.mascotStatus = selectMascotStatus.value;
+      const detailVal = inputStatusDetail ? inputStatusDetail.value : '';
+      appState.profile.mascotStatus = composeMascotStatusValue(selectMascotStatus.value, detailVal);
       renderPublicView();
       syncProfileSettings(false);
     });
@@ -4169,6 +4347,8 @@ function initEventHandlers() {
 
       const previousProfile = { ...appState.profile };
       const previousAvatar = appState.profile.avatarUrl;
+      const statusBaseVal = document.getElementById('selectMascotStatus').value;
+      const statusDetailVal = document.getElementById('inputStatusDetail')?.value || '';
       appState.profile = {
         ...appState.profile,
         name: document.getElementById('inputName').value.trim(),
@@ -4176,7 +4356,7 @@ function initEventHandlers() {
         bio: document.getElementById('inputBio').value.trim(),
         avatarUrl: document.getElementById('inputAvatarUrl').value.trim(),
         avatarFrame: document.getElementById('selectAvatarFrame').value,
-        mascotStatus: document.getElementById('selectMascotStatus').value
+        mascotStatus: composeMascotStatusValue(statusBaseVal, statusDetailVal)
       };
 
       try {
@@ -4354,8 +4534,54 @@ function initEventHandlers() {
   const copyShareUrlBtn = document.getElementById('copyShareUrlBtn');
   if (copyShareUrlBtn) {
     copyShareUrlBtn.addEventListener('click', () => {
-      const url = document.getElementById('shareUrlInput').value;
-      copyToClipboard(url, 'Link copiado para a área de transferência!');
+      const url = document.getElementById('shareUrlInput')?.value || getPublicPageUrl();
+      const copyLabelEl = document.getElementById('copyShareUrlLabel');
+      copyToClipboard(url, `${url} copiado!`, () => {
+        setShareModalFeedback('Link copiado para a área de transferência!');
+        if (copyLabelEl) {
+          copyLabelEl.textContent = 'Copiado!';
+          setTimeout(() => { copyLabelEl.textContent = 'Copiar Link'; }, 2200);
+        }
+      });
+    });
+  }
+
+  const btnDownloadQrCode = document.getElementById('btnDownloadQrCode');
+  if (btnDownloadQrCode) {
+    btnDownloadQrCode.addEventListener('click', downloadShareQrCode);
+  }
+
+  const btnNativeShare = document.getElementById('btnNativeShare');
+  if (btnNativeShare) {
+    btnNativeShare.addEventListener('click', async () => {
+      const shareUrl = document.getElementById('shareUrlInput')?.value || getPublicPageUrl();
+      const displayName = (appState.profile && (appState.profile.name || appState.profile.handle)) || 'Aemeath Link';
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({
+            title: `${displayName} | Aemeath Link`,
+            text: `Confira os links de ${displayName}:`,
+            url: shareUrl
+          });
+          setShareModalFeedback('Link compartilhado!');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      copyToClipboard(shareUrl, `${shareUrl} copiado!`, () => {
+        setShareModalFeedback('Link copiado! Cole onde quiser compartilhar.');
+      });
+    });
+  }
+
+  const shareInstagramBtn = document.getElementById('shareInstagramBtn');
+  if (shareInstagramBtn) {
+    shareInstagramBtn.addEventListener('click', () => {
+      const url = document.getElementById('shareUrlInput')?.value || getPublicPageUrl();
+      copyToClipboard(url, 'Link copiado para colar no Instagram!', () => {
+        setShareModalFeedback('Link copiado! Cole na bio ou nos Stories do Instagram.');
+      });
     });
   }
 
